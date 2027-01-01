@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>MeetoCam</title>
 <meta name="claude:search" content="MeetoCam: камера, которая снимает видео как на старую видеокассету VHS и фото как на плёнку 35 мм. Раз в месяц персонаж Мито дарит одну кассету на 30 минут и одну фотоплёнку на 36 кадров. Отснятая кассета встаёт на полку, её можно покрутить в 3D, посмотреть на телевизоре и оцифровать. Фотографии видно только после проявки: зерно, засветы, ISO, чёрно-белая плёнка. Ретро-камера, VHS-камкордер, плёночный фотоаппарат.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,minimum-scale=1">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,7 +43,7 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
 #screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 #finder::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,#ffffff1c,#ffffff08 24%,transparent 24.3%);box-shadow:inset 0 0 16px #0009;border-radius:5px}
 #eyebox{position:absolute;inset:0;container-type:size;pointer-events:none}
-#eye{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;overflow:hidden}
+#eye{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;overflow:hidden;container-type:size}
 #feed{position:absolute;left:50%;top:50%;width:100%;height:100%;object-fit:cover;transform:translate(-50%,-50%)}
 /* фотоаппарат: обычный стеклянный видоискатель с рамкой, без эффектов плёнки */
 .photo{--er:.6667}
@@ -452,6 +452,9 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
 /* ---------- корпус фотоаппарата ----------
    Видео снимает тёмная видеокамера, фото снимает кремовый фотоаппарат с хромом и кожей */
 .photo{color:#2c2418;background:var(--leather,#1d1d20) 0 0/112px,#1d1d20}
+/* всё лишнее обрезаем по корпусу: иначе айфон отдаляет страницу, чтобы вместить то, что торчит за краем */
+html,body{overflow:hidden;overflow:clip}
+#app{overflow:hidden;overflow:clip}
 .photo #app{position:relative;z-index:0}
 .photo #app::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:calc(var(--top) + 2px);bottom:0;border-top:3px solid #c9cacc;background:var(--grain),linear-gradient(172deg,#fbf4e1,#efe2c2 46%,#dcc99b);box-shadow:0 -3px 6px #000a}
 .photo #app{padding-top:calc(var(--top) + 14px)}
@@ -495,6 +498,6 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
 <i id="pop"></i>
 <script src="art.js?v=12"></script>
 <script src="film.js?v=12"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

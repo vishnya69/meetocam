@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=14;
+const VER=15;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -642,7 +642,7 @@ $('roomx').onclick=()=>{document.body.classList.remove('home');if(document.body.
 let snapping=false,eyeKey='',ck=null;
 const aimEye=()=>{
   const m=src.front&&S.mirror==='on'?-1:1,z=zoom.toFixed(3),k=[S.rot,m,z].join();if(k===eyeKey)return;eyeKey=k;
-  const e=$('eye'),w=e.clientWidth,h=e.clientHeight,q=S.rot%2;feed.style.width=(q?h:w)+'px';feed.style.height=(q?w:h)+'px';
+  const q=S.rot%2;feed.style.width=q?'100cqh':'100cqw';feed.style.height=q?'100cqw':'100cqh';
   feed.style.transform=`translate(-50%,-50%) scale(${z*m},${z}) rotate(${S.rot*90}deg)`;
 };
 const grabFrame=()=>{
