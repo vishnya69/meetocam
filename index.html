@@ -574,13 +574,16 @@ body:not(.photo):not(.shop) #lid::after{content:"";position:absolute;left:50%;bo
 .photo #flip:active i::before{background-image:url(skin/p-flip-dn.webp)}
 #flip svg{position:relative;stroke:#e9e6de;filter:drop-shadow(0 -1px 0 #000)}
 .photo #flip svg{stroke:#26231d;filter:drop-shadow(0 1px 0 #fffc)}
-@media (orientation:portrait){.photo #finder{max-height:calc(100dvh - 420px - var(--top) - var(--bot))}}
-@media (orientation:portrait) and (max-height:690px){.photo #finder{max-height:calc(100dvh - 388px - var(--top) - var(--bot))}.photo #grip{padding-top:13px}.photo #grip,.photo #deck{gap:7px}}
+/* у прилавка экран всегда лежачий и уступает место жёлтой панели: ей нужно не меньше 372 точек, чтобы влезли имя, формат и кнопки */
+#sign>*,#store .seg{flex:none}
+@media (orientation:portrait){.shop #finder,.photo.shop #finder{aspect-ratio:4/3;max-height:max(0px,calc(100dvh - 454px - var(--top) - var(--bot)))}}
+@media (orientation:portrait){.photo:not(.shop) #finder{max-height:calc(100dvh - 420px - var(--top) - var(--bot))}}
+@media (orientation:portrait) and (max-height:690px){.photo:not(.shop) #finder{max-height:calc(100dvh - 388px - var(--top) - var(--bot))}.photo #grip{padding-top:13px}.photo #grip,.photo #deck{gap:7px}}
 @media (orientation:landscape){body:not(.photo):not(.shop) #lid::after{display:none}.photo #door::after{left:-5px;right:-60vw}}
 </style>
 <i id="pop"></i>
 <script src="art.js?v=12"></script>
 <script src="film.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
