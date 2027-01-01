@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=13;
+const VER=14;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -464,6 +464,10 @@ document.querySelectorAll('.key,#flip').forEach(b=>b.addEventListener('click',()
 $('rec').addEventListener('click',()=>buzz('heavy'));
 /* зерно пластика */
 {const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),d=g.createImageData(128,128);for(let i=0;i<d.data.length;i+=4){const v=Math.random()<.5?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=Math.random()*17}g.putImageData(d,0,0);document.documentElement.style.setProperty('--grain',`url(${c.toDataURL()})`);}
+/* кожа на фотоаппарате: мелкие бугорки с бликом сверху и тенью снизу, края плитки сходятся */
+{const n=150,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#1d1d20';g.fillRect(0,0,n,n);
+for(let i=0;i<620;i++){const x=Math.random()*n,y=Math.random()*n,q=2.2+Math.random()*3.2,a=Math.random()*3;for(const dx of[-n,0,n])for(const dy of[-n,0,n]){if(x+dx<-8||x+dx>n+8||y+dy<-8||y+dy>n+8)continue;for(const[o,f]of[[.9,'#0b0b0d'],[-.5,'#4a4a50'],[.1,'#2a2a2e']]){g.fillStyle=f;g.beginPath();g.ellipse(x+dx,y+dy+o,q,q*.72,a,0,7);g.fill()}}}
+document.documentElement.style.setProperty('--leather',`url(${c.toDataURL()})`);}
 const seg=(id,key,fn)=>{const r=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));$(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(mr)return say('Сначала останови запись.',2500);S[key]=v;keep();r();fn?.()};r()};
 addEventListener('resize',()=>eyeKey='');
 const note=()=>{$('modeNote').textContent=MODES[S.mode].note;tone();reels()};
@@ -525,8 +529,9 @@ const setKind=k=>{
   S.kind=k;keep();const ph=k==='photo';document.body.classList.toggle('photo',ph);
   $('sys').textContent=ph?'35 мм':'PAL 25 к/с';$('shelf').firstChild.textContent=ph?'Полка':'Смотреть';$('reel').firstChild.textContent=ph?'Плёнка':'Кассета';$('tr').hidden=ph;
   $('rec').setAttribute('aria-label',ph?'Снять кадр':'Запись');$('title').setAttribute('aria-label',ph?'Подпись на плёнке':'Подпись на кассете');
-  if(lampOn){setTorch(false).catch(()=>{});lampOn=false}lcd=shown='';eyeKey='';refit();lampUI();insert(item());
+  if(lampOn){setTorch(false).catch(()=>{});lampOn=false}lcd=shown='';eyeKey='';refit();lampUI();insert(item());paint();
 };
+const paint=()=>{const ph=isP();document.querySelector('meta[name=theme-color]').content=ph?'#1d1d20':'#3c3c3f';try{tg?.setHeaderColor(ph?'#1d1d20':'#48484b');tg?.setBackgroundColor(ph?'#1d1d20':'#2c2c2f')}catch{}};
 const toChrome=()=>{const u=location.origin+location.pathname;try{tg.openLink(u,{try_browser:'chrome'})}catch{open(u,'_blank')}};
 /* ---- главный экран: видео или фото ---- */
 const menu=()=>{
@@ -1024,7 +1029,7 @@ if(/tgWebApp/.test(location.hash)){
     tg=window.Telegram?.WebApp;if(!tg)return;
     const has=v=>tg.isVersionAtLeast?.(v),go=f=>{try{f()}catch{}};
     go(()=>tg.ready());go(()=>tg.expand());
-    go(()=>{tg.setHeaderColor('#48484b');tg.setBackgroundColor('#2c2c2f')});
+    paint();
     if(has('7.7'))go(()=>tg.disableVerticalSwipes()); /* чтобы приближение пальцем не закрывало камеру */
     if(has('8.0')){
       go(()=>{tg.onEvent('deactivated',sleep);tg.onEvent('activated',awake)}); /* свёрнуто внутри самого Телеграма */
