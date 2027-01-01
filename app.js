@@ -1,4 +1,12 @@
 {
+/* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
+   свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
+const VER=11;
+if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
+  if(v<=VER||document.body.classList.contains('rec')||src.kind==='cam')return;
+  let seen='';try{seen=sessionStorage.getItem('upd');sessionStorage.setItem('upd',v)}catch{}
+  if(seen!==String(v))location.replace(location.pathname+'?v='+v+location.hash);
+}).catch(()=>{});
 const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
@@ -418,6 +426,7 @@ seg('mode','mode',note);seg('date','date');seg('mirror','mirror');seg('fmt','fmt
 const wv=()=>{$('wearV').textContent=S.wear+'%';tone()};
 $('wear').value=S.wear;$('wear').oninput=e=>{S.wear=+e.target.value;wv();keep()};
 $('turn').onclick=()=>{S.rot=(S.rot+1)%4;keep();if(src.kind!=='cam')say('Поворот сработает, когда включишь камеру.',3000)};
+$('ver').textContent='Версия '+VER;
 $('set').onclick=()=>$('panel').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>e.target===d&&d.close()));
@@ -747,13 +756,13 @@ const tv=(()=>{
 /* ---------- свернули: камера и микрофон выключаются совсем, вернулись: включаются сами ---------- */
 let asleep=false,back=false;
 const sleep=()=>{
-  if(asleep)return;asleep=true;recStop();tv.pause();
+  if(asleep)return;asleep=true;const mrLast=!!mr;recStop();tv.pause();
   if(src.kind==='cam'||busy){back=true;src={kind:'demo'}}
   stopCam();micS?.getTracks().forEach(t=>t.stop());micS=null;micN?.disconnect();micN=null;feed.srcObject=null;
-  lampOn=false;$('lamp').classList.remove('on');zHold=0;ac?.suspend().catch(()=>{});
+  lampOn=false;$('lamp').classList.remove('on');zHold=0;const old=ac;ac=null;A=null;setTimeout(()=>old?.close().catch(()=>{}),mrLast?400:0);
 };
 const awake=async()=>{
-  if(document.hidden||!asleep)return;asleep=false;ac?.resume().catch(()=>{});
+  if(document.hidden||!asleep)return;asleep=false;
   if(document.body.classList.contains('shop')&&state==='wait'&&S.month!==month())shop();
   if(back){back=false;while(busy)await new Promise(r=>setTimeout(r,80));if(!asleep)await startCam();if(document.body.classList.contains('shop')&&!asleep)$('out').hidden=!(src.kind==='cam'&&cur())}
 };
