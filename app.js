@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=16;
+const VER=17;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{

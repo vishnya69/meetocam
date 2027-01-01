@@ -127,7 +127,7 @@ const develop=(img,o)=>{
   for(let i=0;i<near.length;i++){const k=(M.H-1-(i/M.W|0))*M.W+i%M.W;hb[k*4]=255*Math.sqrt(Math.min(1,near[i]));hb[k*4+1]=255*Math.sqrt(Math.min(1,far[i]*2));hb[k*4+3]=255}
   gl.activeTexture(gl.TEXTURE1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,M.W,M.H,0,gl.RGBA,gl.UNSIGNED_BYTE,hb);
   /* засвет бывает редко, зависит от плёнки и от настройки, и всегда сидит у края */
-  const lk=q.leak*(o.leaks==='off'?0:o.leaks==='more'?2.6:1),one=k=>R()<k?[[0,Math.PI,0,Math.PI,Math.PI/2,-Math.PI/2][R()*6|0]+(R()-.5)*.3,(R()-.5)*.8,.05+R()*.085,.7+R()*.9]:[0,0,.1,0];
+  const lk=q.leak*(o.leaks==='off'?0:o.leaks==='more'?2.6:1),one=k=>R()<k?[[0,Math.PI,0,Math.PI,Math.PI/2,-Math.PI/2][R()*6|0]+(R()-.5)*.3,(R()-.5)*.8,.035+R()*.055,.6+R()*.8]:[0,0,.1,0];
   const a=one(lk),b2=a[3]?one(.25):[0,0,.1,0];
   const v={R:[w,h],g:q.g,mid:q.mid,hi:q.hi,lo:q.lo,wb:q.wb,mixr:q.mix,bw:q.bw||[.3,.59,.11],seed:(o.seed%977)/7,go:[R(),R()],ev,dye:q.dye,gr:q.gr,gz:Math.max(w,h)/2048*(.85+.38*Math.min(1.7,q.gr)),hal:q.hal,flash:o.flash?1:0,mono:q.bw?1:0,first:o.no===1&&lk?1:0,fog:q.fog,L0:a,L1:b2};
   for(const n in v)set(n,v[n]);
