@@ -53,7 +53,7 @@ const onMessage = async (env, m) => {
   const chat_id = m.chat.id, text = m.text || '';
   if (text.startsWith('/start')) {
     const caption = HELLO(esc(m.from?.first_name));
-    const r = await tg(env, 'sendPhoto', { chat_id, photo: SITE + 'promo/hero.jpg', caption, parse_mode: 'HTML', reply_markup: OPEN });
+    const r = await tg(env, 'sendPhoto', { chat_id, photo: SITE + 'promo/hero.jpg?v=2', caption, parse_mode: 'HTML', reply_markup: OPEN });
     if (!r.ok) await tg(env, 'sendMessage', { chat_id, text: caption, parse_mode: 'HTML', reply_markup: OPEN });
     return;
   }
