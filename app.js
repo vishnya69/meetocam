@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=12;
+const VER=13;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -224,41 +224,16 @@ const drawDate=()=>{
   upload(ot,osd);
 };
 
-/* ---------- заставка до включения камеры: зимний двор ---------- */
-const demo=document.createElement('canvas');demo.width=960;demo.height=720;const dg=demo.getContext('2d');
-const flakes=Array.from({length:130},()=>[Math.random(),Math.random(),.4+Math.random()]);
-const lit=Array.from({length:400},()=>Math.random());
-const drawDemo=t=>{
-  const g=dg,sx=Math.sin(t*.5)*16+Math.sin(t*1.7)*4,sy=Math.sin(t*.8)*7;
-  g.setTransform(1,0,0,1,0,0);
-  let s=g.createLinearGradient(0,0,0,520);s.addColorStop(0,'#27306b');s.addColorStop(.55,'#8a5a86');s.addColorStop(1,'#f0a071');g.fillStyle=s;g.fillRect(0,0,960,720);
-  g.setTransform(1.06,0,0,1.06,sx-28,sy-22);
-  const house=(x,y,c,r,col,k)=>{g.fillStyle=col;g.fillRect(x,y,c*44+16,620-y);for(let i=0;i<r;i++)for(let j=0;j<c;j++){const q=lit[(k+i*c+j)%400];g.fillStyle=q>.52?(q>.86?'#cfe6ff':q>.7?'#ffd98a':'#ffb45c'):'#232347';g.fillRect(x+12+j*44,y+16+i*42,28,24)}};
-  house(-10,150,6,11,'#4b4a72',0);house(690,110,7,12,'#55507a',90);house(300,250,8,8,'#3a3a62',200);
-  g.fillStyle='#c9cbe6';g.beginPath();g.moveTo(-60,580);g.quadraticCurveTo(300,540,1040,585);g.lineTo(1040,800);g.lineTo(-60,800);g.fill();
-  g.fillStyle='#a5a8d0';g.beginPath();g.ellipse(560,690,260,40,0,0,7);g.fill();
-  /* качели */
-  g.strokeStyle='#d43a2c';g.lineWidth=11;g.lineCap='round';g.beginPath();g.moveTo(120,660);g.lineTo(165,470);g.lineTo(210,660);g.moveTo(165,470);g.lineTo(385,470);g.moveTo(340,660);g.lineTo(385,470);g.lineTo(430,660);g.stroke();
-  const a=Math.sin(t*1.5)*.32;g.save();g.translate(275,472);g.rotate(a);g.strokeStyle='#22203a';g.lineWidth=4;g.beginPath();g.moveTo(-24,0);g.lineTo(-24,130);g.moveTo(24,0);g.lineTo(24,130);g.stroke();g.fillStyle='#f0b62a';g.fillRect(-36,126,72,12);g.restore();
-  /* фонарь */
-  g.strokeStyle='#1d1b30';g.lineWidth=12;g.beginPath();g.moveTo(660,680);g.lineTo(660,330);g.quadraticCurveTo(660,290,610,292);g.stroke();
-  s=g.createRadialGradient(600,304,6,600,304,210);s.addColorStop(0,'#fff6d8cc');s.addColorStop(.2,'#ffdf9a66');s.addColorStop(1,'#ffdf9a00');g.fillStyle=s;g.fillRect(380,90,440,440);
-  g.fillStyle='#fff';g.beginPath();g.ellipse(600,304,26,13,0,0,7);g.fill();
-  g.setTransform(1,0,0,1,0,0);g.fillStyle='#fffd';
-  for(const[x,y,z]of flakes){const Y=(y+t*.09*z)%1,X=(x+Math.sin(t*.6+y*20)*.02+t*.012)%1;g.beginPath();g.arc(X*960,Y*720,2.6*z+.8,0,7);g.fill()}
-};
-
 /* ---------- кадр ---------- */
-let src={kind:'demo'},zoom=1,zWant=1,zHold=0,holdUntil=0,frameN=0,zShow=0;
+let src={kind:'off'},zoom=1,zWant=1,zHold=0,holdUntil=0,frameN=0,zShow=0;
 const setZoom=z=>{zWant=Math.min(10,Math.max(1,z));zShow=performance.now()+1300};
 const zoomStep=()=>{if(zHold)setZoom(zWant*Math.exp(zHold*(.012+.045*Math.abs(zHold))));zoom+=(zWant-zoom)*.35};
 const setSrc=o=>{src=o;document.body.classList.toggle('cam',o.kind==='cam')};
 const render=(hold=false)=>{
   const now=performance.now()/1000,frozen=hold||performance.now()<holdUntil;
   let el=null,w=0,h=0;
-  if(src.kind==='demo'){drawDemo(now);el=demo;w=960;h=720}
-  else if(src.kind==='img'){el=src.el;w=el.width;h=el.height}
-  else if(src.el.readyState>=2&&src.el.videoWidth){el=src.el;w=el.videoWidth;h=el.videoHeight}
+  if(src.kind==='img'){el=src.el;w=el.width;h=el.height}
+  else if(src.el?.readyState>=2&&src.el.videoWidth){el=src.el;w=el.videoWidth;h=el.videoHeight}
   zoomStep();
   if(el&&!(frozen&&!hold)&&(hold||frameN%T.step===0)){
     upload(vt,el);drawDate();
@@ -281,10 +256,11 @@ const again=ms=>ms>8?setTimeout(()=>requestAnimationFrame(loop),ms):requestAnima
 const loop=t=>{
   if(!mr&&(document.hidden||document.body.classList.contains('home')||$('tv').classList.contains('open')||$('dark').classList.contains('open')))return again(150);
   if(t-last<39)return again(0);last=t-last>200?t:last+40;
-  const eye=S.kind==='photo'&&src.kind==='cam';
+  if(src.kind!=='cam'){tick();return again(150)} /* камера выключена: экран тёмный, рисовать нечего */
+  const eye=S.kind==='photo';
   if(eye){zoomStep();aimEye();motor();tick();return again(LITE?30:0)}
   if(gl.isContextLost())return again(200);
-  if(!(LITE&&src.kind==='demo'&&frameN%2&&++frameN)){render();if(mr)strip()}
+  render();if(mr)strip();
   motor();tick();again(LITE?Math.max(0,last+40-performance.now()-9):0);
 };
 
@@ -325,7 +301,7 @@ const tone=()=>{if(!A)return;const w=wear(),hz=MODES[S.mode].hz*(1-.3*w)*T.hz;A.
 /* ---------- камера ----------
    Телеграм на Андроиде спрашивает разрешение при каждом включении камеры и ответ не запоминает.
    Поэтому включаем только то, чего ещё нет, а размер кадра меняем на ходу, без нового запроса. */
-let hinted=0,camS,micS,micN,face=S.face==='user'?'user':'environment',lampOn=false,busy=false,noMic=false,wake;
+let camS,micS,micN,face=S.face==='user'?'user':'environment',lampOn=false,busy=false,noMic=false,wake;
 const live=m=>m?.getTracks()[0]?.readyState==='live';
 const camSize=()=>S.kind==='photo'?{width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:24}}
   :LITE?{width:{ideal:960},height:{ideal:720},frameRate:{ideal:25}}:{width:{ideal:1280},height:{ideal:960},frameRate:{ideal:30}};
@@ -353,10 +329,9 @@ const startCam=async swap=>{
     lampOn=false;lampUI();$('gate').hidden=true;
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
     if(!photo&&noMic&&!live(micS))say('Микрофон закрыт, на плёнке будет только шипение.');
-    else if(!photo&&S.fmt==='4:3'&&innerHeight>innerWidth&&!hinted++)say('Поверни телефон боком: в кадр влезет больше.',4500);
     return true;
   }catch(e){
-    setSrc({kind:'demo'});$('gate').hidden=document.body.classList.contains('shop');
+    setSrc({kind:'off'});$('gate').hidden=document.body.classList.contains('shop');
     say(e.name==='NotFoundError'?'Камера не нашлась.'
       :e.name==='NotReadableError'?'Камера занята другим приложением. Закрой его и попробуй ещё раз.'
       :'Доступа к камере нет. Если ты только что разрешил, нажми ещё раз. '+(window.claude?'В приложении Claude камера закрыта: открой MeetoCam в Телеграме или браузере.':tg?'Если не помогло, проверь в настройках телефона, что Телеграму можно пользоваться камерой и микрофоном.':'Если не помогло, проверь доступ к камере в настройках браузера.'),0);
@@ -501,7 +476,7 @@ $('set').onclick=()=>$('panel').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>e.target===d&&d.close()));
 $('on').onclick=startCam;
-$('rec').onclick=async()=>{if(isP())return snap();if(mr)return recStop();if(!cur())return shop();if(src.kind==='demo'&&!await startCam())return;recStart()};
+$('rec').onclick=async()=>{if(isP())return snap();if(mr)return recStop();if(!cur())return shop();if(src.kind==='off'&&!await startCam())return;recStart()};
 $('flip').onclick=async()=>{if(busy||snapping)return;S.face=face=face==='user'?'environment':'user';keep();await startCam(true)};
 $('lamp').onclick=async()=>{if(S.kind==='photo'){S.flash=S.flash==='off'?'on':'off';keep();return lampUI()}lampOn=!lampOn;try{await setTorch(lampOn)}catch{lampOn=false;say('Свет не включился.',2500)}lampUI()};
 $('shelf').onclick=()=>{if(isP())return room();if(mr)return say('Сначала останови запись.',2500);const t=cur();if(t&&of(t).length)tv.open(t);else if(tapes.some(t=>t.done))room();else say('Смотреть пока нечего: сними первую сцену.',2800)};
@@ -1026,7 +1001,7 @@ const tv=(()=>{
 let asleep=false,back=false;
 const sleep=()=>{
   if(asleep)return;asleep=true;const mrLast=!!mr;recStop();tv.pause();
-  if(src.kind==='cam'||busy){back=true;setSrc({kind:'demo'})}
+  if(src.kind==='cam'||busy){back=true;setSrc({kind:'off'})}
   stopCam();stopMic();feed.srcObject=null;ck?.close().catch(()=>{});ck=null;
   lampOn=false;lampUI();zHold=0;const old=ac;ac=null;A=null;setTimeout(()=>old?.close().catch(()=>{}),mrLast?400:0);
 };
