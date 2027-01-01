@@ -77,6 +77,13 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
 #tally{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#a14a42,#451410 70%);box-shadow:0 0 0 2px #000,0 1px 0 2px #ffffff26}
 .rec #tally{background:radial-gradient(circle at 35% 30%,#ffc3ba,#ff3320 60%);box-shadow:0 0 0 2px #000,0 0 14px 3px #ff3320b0;animation:blink 1s steps(2,jump-none) infinite}
 </style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<radialGradient id="gT" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#1c110c"/><stop offset=".6" stop-color="#33211a"/><stop offset=".93" stop-color="#4a3127"/><stop offset=".97" stop-color="#6b4a3b"/><stop offset="1" stop-color="#1a0f0b"/></radialGradient>
+<linearGradient id="gW" x1="0" y1="0" x2="1" y2="1"><stop offset=".18" stop-color="#fff" stop-opacity="0"/><stop offset=".34" stop-color="#ffe3cf" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset=".72" stop-color="#ffe3cf" stop-opacity=".2"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="gH" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf4"/><stop offset=".55" stop-color="#e6dfcd"/><stop offset="1" stop-color="#a49a84"/></radialGradient>
+<linearGradient id="gB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a150d"/><stop offset=".22" stop-color="#8a563d"/><stop offset=".36" stop-color="#5c3626"/><stop offset=".8" stop-color="#47281b"/><stop offset="1" stop-color="#1d0e08"/></linearGradient>
+<linearGradient id="gC" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset=".2" stop-color="#000" stop-opacity=".12"/><stop offset=".34" stop-color="#fff" stop-opacity=".62"/><stop offset=".46" stop-color="#fff" stop-opacity=".05"/><stop offset=".78" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity=".82"/></linearGradient>
+<linearGradient id="gM" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a3a3d"/><stop offset=".3" stop-color="#f4f4f2"/><stop offset=".5" stop-color="#a5a6aa"/><stop offset=".75" stop-color="#c9cacc"/><stop offset="1" stop-color="#2b2b2e"/></linearGradient></defs></svg>
 <div id="app">
 <section id="lid">
 <main id="finder">
@@ -122,7 +129,7 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
     <div id="hatch">
       <div id="label"><input id="title" maxlength="28" aria-label="Подпись на кассете" autocomplete="off" spellcheck="false"></div>
       <div id="win" aria-hidden="true">
-        <svg class="pw" viewBox="0 0 220 42" preserveAspectRatio="xMidYMid slice"><defs><pattern id="pf" width="11.25" height="42" patternUnits="userSpaceOnUse"><rect width="11.25" height="42" fill="#5a3424"/><rect x="2.5" y="3" width="6" height="6" rx="1.2" fill="#0b0b0c"/><rect x="2.5" y="33" width="6" height="6" rx="1.2" fill="#0b0b0c"/></pattern><pattern id="pk" width="45" height="42" patternUnits="userSpaceOnUse"><rect x="2" y="12" width="41" height="18" rx="1.5" fill="#7d4c34"/></pattern></defs><g class="roll"><rect width="330" height="42" fill="url(#pf)"/><rect width="330" height="42" fill="url(#pk)"/></g><rect x="172" width="48" height="42" fill="#1b1b1e"/><rect x="176" width="40" height="42" fill="#cfcfcc"/><rect x="176" y="6" width="40" height="30" style="fill:var(--s2)"/><rect x="176" y="6" width="40" height="8" style="fill:var(--s1)"/><rect x="176" width="7" height="42" fill="#0005"/><rect x="209" width="7" height="42" fill="#0006"/></svg><svg viewBox="0 0 100 100"><circle id="ra" cx="50" cy="50" r="46" fill="#4a3429"/><g class="hub"><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg><span></span><svg viewBox="0 0 100 100"><circle id="rb" cx="50" cy="50" r="24" fill="#4a3429"/><g class="hub"><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg>
+        <svg class="pw" viewBox="0 0 220 42" preserveAspectRatio="xMidYMid slice"><defs><pattern id="pf" width="11.25" height="42" patternUnits="userSpaceOnUse"><rect x="2.5" y="3" width="6" height="6" rx="1.2" fill="#0b0b0c"/><rect x="2.5" y="33" width="6" height="6" rx="1.2" fill="#0b0b0c"/></pattern><pattern id="pk" width="45" height="42" patternUnits="userSpaceOnUse"><rect x="2" y="12" width="41" height="18" rx="1.200" fill="#96603f" opacity=".5"/><rect x="2" y="12" width="41" height="18" rx="1.200" fill="none" stroke="#2b160d" stroke-width=".7" opacity=".8"/></pattern></defs><rect width="220" height="42" fill="url(#gB)"/><g class="roll"><rect width="330" height="42" fill="url(#pf)"/><rect width="330" height="42" fill="url(#pk)"/></g><path d="M0 5h172" stroke="#fff" stroke-width="2.500" opacity=".16"/><rect x="164" width="12" height="42" fill="#000" opacity=".55"/><rect x="172" width="48" height="42" fill="#0c0c0d"/><rect x="176" width="40" height="42" style="fill:var(--s2)"/><rect x="176" y="8" width="40" height="7" style="fill:var(--s1)"/><rect x="176" y="27" width="40" height="5" style="fill:var(--s3)"/><rect x="174" width="44" height="6" rx="1" fill="url(#gM)"/><rect x="174" y="36" width="44" height="6" rx="1" fill="url(#gM)"/><rect x="176" y="6" width="40" height="30" fill="url(#gC)"/><rect x="171" y="5" width="5" height="32" rx="1" fill="#1a1a1c"/></svg><svg viewBox="0 0 100 100"><circle id="ra" cx="50" cy="50" r="46" fill="url(#gT)"/><circle cx="50" cy="50" r="49" fill="url(#gW)" style="clip-path:circle(var(--ra,30px) at 50px 50px)"/><g class="hub"><circle cx="50" cy="51.5" r="18.500" fill="#0008"/><circle cx="50" cy="50" r="17.500" fill="url(#gH)"/><circle cx="50" cy="50" r="10.500" fill="#0d0c0e"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6M41.900 41.900l4.200 4.200M53.900 53.900l4.200 4.200M58.100 41.900l-4.200 4.200M46.100 53.900l-4.200 4.200" stroke="url(#gH)" stroke-width="3.600"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6" stroke="#efe8d6" stroke-width="3.600"/><circle cx="50" cy="50" r="17" fill="none" stroke="#fff" stroke-width=".8" opacity=".6"/><circle cx="50" cy="50" r="10.500" fill="none" stroke="#6f6754" stroke-width="1"/></g></svg><span></span><svg viewBox="0 0 100 100"><circle id="rb" cx="50" cy="50" r="24" fill="url(#gT)"/><circle cx="50" cy="50" r="49" fill="url(#gW)" style="clip-path:circle(var(--rb,30px) at 50px 50px)"/><g class="hub"><circle cx="50" cy="51.5" r="18.500" fill="#0008"/><circle cx="50" cy="50" r="17.500" fill="url(#gH)"/><circle cx="50" cy="50" r="10.500" fill="#0d0c0e"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6M41.900 41.900l4.200 4.200M53.900 53.900l4.200 4.200M58.100 41.900l-4.200 4.200M46.100 53.900l-4.200 4.200" stroke="url(#gH)" stroke-width="3.600"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6" stroke="#efe8d6" stroke-width="3.600"/><circle cx="50" cy="50" r="17" fill="none" stroke="#fff" stroke-width=".8" opacity=".6"/><circle cx="50" cy="50" r="10.500" fill="none" stroke="#6f6754" stroke-width="1"/></g></svg>
       </div>
     </div>
     <div id="lcd"><span id="count">0:00:00</span><div><span id="lm">SP</span><span id="num">0</span></div></div>
@@ -408,7 +415,7 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
 <section id="tv" aria-label="Телевизор">
   <div id="set2"><div id="tube"><video id="vid" playsinline></video><img id="pic" alt="Фото с кассеты" hidden><canvas id="fx" aria-hidden="true" hidden></canvas><div class="osd" id="vo"></div></div></div>
   <div id="vcr"><header><b id="vt"></b><span id="pos">0:00:00</span><button class="x" id="tvx" aria-label="Выключить">×</button></header>
-  <div id="reels" aria-hidden="true"><svg viewBox="0 0 100 100"><circle id="ta" cx="50" cy="50" r="30" fill="#4a3429"/><g><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg><span></span><svg viewBox="0 0 100 100"><circle id="tb" cx="50" cy="50" r="30" fill="#4a3429"/><g><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg></div>
+  <div id="reels" aria-hidden="true"><svg viewBox="0 0 100 100"><circle id="ta" cx="50" cy="50" r="30" fill="url(#gT)"/><circle cx="50" cy="50" r="49" fill="url(#gW)" style="clip-path:circle(var(--ta,30px) at 50px 50px)"/><g><circle cx="50" cy="51.5" r="18.500" fill="#0008"/><circle cx="50" cy="50" r="17.500" fill="url(#gH)"/><circle cx="50" cy="50" r="10.500" fill="#0d0c0e"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6M41.900 41.900l4.200 4.200M53.900 53.900l4.200 4.200M58.100 41.900l-4.200 4.200M46.100 53.900l-4.200 4.200" stroke="url(#gH)" stroke-width="3.600"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6" stroke="#efe8d6" stroke-width="3.600"/><circle cx="50" cy="50" r="17" fill="none" stroke="#fff" stroke-width=".8" opacity=".6"/><circle cx="50" cy="50" r="10.500" fill="none" stroke="#6f6754" stroke-width="1"/></g></svg><span></span><svg viewBox="0 0 100 100"><circle id="tb" cx="50" cy="50" r="30" fill="url(#gT)"/><circle cx="50" cy="50" r="49" fill="url(#gW)" style="clip-path:circle(var(--tb,30px) at 50px 50px)"/><g><circle cx="50" cy="51.5" r="18.500" fill="#0008"/><circle cx="50" cy="50" r="17.500" fill="url(#gH)"/><circle cx="50" cy="50" r="10.500" fill="#0d0c0e"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6M41.900 41.900l4.200 4.200M53.900 53.900l4.200 4.200M58.100 41.900l-4.200 4.200M46.100 53.900l-4.200 4.200" stroke="url(#gH)" stroke-width="3.600"/><path d="M50 38.500v6M50 55.500v6M38.500 50h6M55.500 50h6" stroke="#efe8d6" stroke-width="3.600"/><circle cx="50" cy="50" r="17" fill="none" stroke="#fff" stroke-width=".8" opacity=".6"/><circle cx="50" cy="50" r="10.500" fill="none" stroke="#6f6754" stroke-width="1"/></g></svg></div>
   <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Перемотать плёнку сюда">
   <div class="acts"><button id="rw" aria-label="Перемотка назад"><svg viewBox="0 0 24 24"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg></button><button id="pp" aria-label="Пауза"><svg viewBox="0 0 24 24"><path id="ppi" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><button id="ff" aria-label="Перемотка вперёд"><svg viewBox="0 0 24 24"><path d="M13 5v14l9-7zM3 5v14l9-7z"/></svg></button></div></div>
 </section>
@@ -427,7 +434,7 @@ dialog h2{margin:0;font-size:26px;font-weight:800;line-height:1.05}
 .seg button+button{border-left:2px solid #fff}
 .seg [aria-pressed=true]{background:#fff;color:var(--menu)}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
-.photo .vo{display:none}
+.photo .vo,body:not(.photo) .po{display:none}
 #chrome small{display:block;margin-top:7px;font-size:15px;line-height:1.3}
 .wide{min-height:50px;border-radius:6px;background:#fff;color:var(--menu);font-weight:700;width:100%;padding:0 14px}
 .line{background:none;color:#fff;border:2px solid #fff}
@@ -437,6 +444,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
   <div class="body">
     <div class="row vo"><p>Скорость записи</p><div class="seg" id="mode"><button data-v="SP">SP</button><button data-v="LP">LP</button><button data-v="EP">EP</button></div><small id="modeNote"></small></div>
     <div class="row vo"><p><label for="wear">Износ кассеты: <span id="wearV"></span></label></p><input type="range" id="wear" min="0" max="100"></div>
+    <div class="row po"><p>Засветы на фото</p><div class="seg" id="leaks"><button data-v="off">Нет</button><button data-v="norm">Редко</button><button data-v="more">Чаще</button></div></div>
     <div class="row"><p>Дата в кадре и на фото</p><div class="seg" id="date"><button data-v="off">Нет</button><button data-v="now">Сегодня</button><button data-v="1996">1996 год</button></div></div>
     <div class="row"><p>Фронтальная камера</p><div class="seg" id="mirror"><button data-v="on">Как в зеркале</button><button data-v="off">Без зеркала</button></div></div>
     <button class="wide line" id="turn">Картинка на боку? Повернуть на 90°</button>
@@ -495,9 +503,84 @@ html,body{overflow:hidden;overflow:clip}
 #start button:active{box-shadow:none}
 @media (orientation:landscape){.photo #grip::before{left:-5px;right:-60vw}.photo #door::before{left:-5px;right:-60vw}}
 </style>
+<style>
+/* ---------- детали корпуса ----------
+   Картинки в папке skin сделаны 3D-рендером (Blender): металл, пластик, тени и блики настоящие.
+   Вокруг каждой детали 18 точек поля под тень, поэтому картинка выступает за края элемента. */
+body{background:linear-gradient(118deg,#ffffff1f,#ffffff05 34%,#0000 46%,#0005),url(skin/abs.webp) 0 0/180px,#2f2f32}
+.photo{background:linear-gradient(118deg,#ffffff12,#0000 40%,#0006),url(skin/leather.webp) 0 0/180px,#232325}
+.photo #app::before{background:linear-gradient(118deg,#ffffff5c,#fff0 36%,#6b4a1430 78%,#5a3c0c4d),url(skin/cream.webp) 0 0/256px,#eadbb9;border-top:0;box-shadow:0 -1px 0 #0009,0 -5px 0 #b9babc,0 -6px 0 #fdfdfd,0 -7px 0 #3a3a3c,0 -9px 7px #000b,inset 0 7px 9px -5px #5a3c0c73}
+.photo #grip::before{border-top:0;background:linear-gradient(118deg,#ffffff1c,#0000 40%,#0005),linear-gradient(#000a,#0000 16px),url(skin/leather.webp) 0 0/180px;box-shadow:0 -1px 0 #0009,0 -5px 0 #a4a6a9,0 -6px 0 #fdfdfd,0 -7px 0 #6d5f43,0 -10px 8px #6b4a1459}
+.photo #grip{margin-top:8px}
+#lid,.photo #lid{background:none;box-shadow:none;border:0 solid transparent;border-radius:0;border-image:url(skin/v-bezel.webp) 144 144 216 144 fill/48px 48px 72px 48px/18px stretch}
+.photo #lid{border-image-source:url(skin/p-bezel.webp)}
+#finder,.photo #finder{box-shadow:none}
+#finder::after{box-shadow:inset 0 3px 9px #000,inset 0 0 22px #000a;background:linear-gradient(116deg,#ffffff24,#ffffff0d 21%,#ffffff05 30%,transparent 30.4% 62%,#ffffff08 62.4% 70%,transparent 70.4%)}
+.photo #finder::after{border-radius:12px}
+body:not(.cam) #finder::after{display:block;background:none}
+#brand{padding:0 9px}
+#brand b,.photo #brand b{width:94px;height:24px;flex:none;padding:0;font-size:0;-webkit-background-clip:border-box;background-clip:border-box;background:url(skin/v-name.webp) -18px -19px/160px 62px no-repeat}
+.photo #brand b{background-image:url(skin/p-name.webp)}
+#brand u,.photo #brand u{height:11px;border-radius:1.5px;box-shadow:inset 0 1px 1px #fff8,inset 0 -1px 1px #0006,0 1px 1px #0009}
+.photo #brand span{text-shadow:0 1px 0 #fffc}#brand span{text-shadow:0 -1px 0 #000}
+#tally,.photo #tally,.rec #tally{position:relative;width:18px;height:18px;flex:none;background:none;box-shadow:none;animation:none}
+#tally::before{content:"";position:absolute;inset:-18px;background:url(skin/v-led.webp) 0 0/100% 100%}
+.photo #tally::before{background-image:url(skin/p-lamp.webp)}
+.rec #tally::before{background-image:url(skin/v-led-on.webp);filter:drop-shadow(0 0 7px #ff3320);animation:blink 1s steps(2,jump-none) infinite}
+#label{background:linear-gradient(#0000 60%,#6b4a1426),var(--grain),linear-gradient(#fbf6e6,#ece2c8);box-shadow:0 1px 3px #000a}
+#win span{background:linear-gradient(#0009,#0000 30%),linear-gradient(90deg,#000a,#3b363d 22%,#29252b 60%,#000a)}
+#reels span{background:linear-gradient(90deg,#000a,#3b363d 22%,#29252b 60%,#000a)}
+/* шарнир откидного экрана */
+#lid{position:relative}
+body:not(.photo):not(.shop) #lid::after{content:"";position:absolute;left:50%;bottom:-33px;width:266px;height:51px;margin-left:-133px;background:url(skin/v-hinge.webp) 0 0/100% 100%;pointer-events:none}
+#door,.photo #door{position:relative;background:none;box-shadow:none;border:0 solid transparent;border-radius:0;border-image:url(skin/v-door.webp) 102 fill/34px/18px stretch}
+.photo #door{border-image-source:url(skin/p-door.webp)}
+.photo #door::before{box-shadow:inset 0 1px 0 #fff6,inset 0 -1px 0 #0004,0 1px 0 #fff7,0 -1px 0 #6b4a1440;filter:saturate(.92)}
+.photo #door::after{content:"";position:absolute;z-index:-1;left:-60vw;right:-60vw;top:50%;height:60px;margin-top:-30px;background:linear-gradient(118deg,#ffffff40,#0000 40%,#3a200038),url(skin/cream.webp) 0 0/256px;mix-blend-mode:multiply;opacity:.55}
+#hatch,.photo #hatch{border-radius:7px;box-shadow:0 0 0 1px #000,0 1px 0 1.5px #ffffff30,inset 0 3px 6px #000}
+.photo #hatch{box-shadow:0 0 0 1.5px #1a1a1c,0 1.5px 0 2px #fffd,0 -1px 0 2px #0004,inset 0 3px 6px #000}
+#hatch::before{content:"";position:absolute;inset:0;z-index:2;border-radius:7px;pointer-events:none;box-shadow:inset 0 3px 7px #000c,inset 0 0 0 1px #0008;background:linear-gradient(116deg,#ffffff3d,#ffffff12 20%,transparent 20.5% 54%,#ffffff12 54.4% 61%,transparent 61.5%)}
+#lcd{position:relative;border-radius:6px;box-shadow:0 0 0 2px #0c0c0d,0 1.5px 0 3px #ffffff2e,inset 0 4px 8px #000a,inset 0 0 0 1px #0006;text-shadow:1.5px 2px 1px #1f271a40}
+.photo #lcd{box-shadow:0 0 0 1.5px #1a1a1c,0 1.5px 0 2.5px #fffd,0 -1px 0 2.5px #0004,inset 0 6px 9px #000,inset 0 -5px 8px #000c;text-shadow:0 1px 2px #000}
+#lcd::after{content:"";position:absolute;inset:0;border-radius:6px;pointer-events:none;background:linear-gradient(116deg,#ffffff38,#ffffff10 28%,transparent 28.6%)}
+.key,.photo .key{text-shadow:0 -1px 0 #000a}.photo .key{text-shadow:0 1px 0 #fffb;color:#33291a}
+.key i,.photo .key i{background:none;box-shadow:none;border:0 solid transparent;border-radius:0;border-image:url(skin/v-key.webp) 96 fill/32px/18px stretch;transition:none}
+.photo .key i{border-image-source:url(skin/p-key.webp)}
+.key:active i,.key.on i,.photo .key:active i,.photo .key.on i{background:none;box-shadow:none;transform:none;border-image-source:url(skin/v-key-dn.webp)}
+.photo .key:active i{border-image-source:url(skin/p-key-dn.webp)}
+.photo .key.on i{border-image-source:url(skin/p-key-on.webp)}
+.key svg{filter:drop-shadow(0 -1px 0 #000)}.photo .key svg{filter:drop-shadow(0 1px 0 #fffb)}
+.key:active svg,.key.on svg{transform:translate(.5px,1.5px)}
+.print,#flip{text-shadow:0 -1px 0 #000b}
+#rock,.photo #rock{background:none;box-shadow:none;border:0 solid transparent;border-radius:30px;border-image:url(skin/v-well.webp) 144 fill/48px/18px stretch}
+.photo #rock{border-image-source:url(skin/p-well.webp)}
+#rock i,.photo #rock i{background:none;box-shadow:none}
+#rock i::before{content:"";position:absolute;inset:-18px;background:url(skin/v-rock.webp) 0 0/100% 100%}
+.photo #rock i::before{background-image:url(skin/p-rock.webp)}
+#rec,.photo #rec{position:relative;background:none;box-shadow:none}
+#rec::before{content:"";position:absolute;inset:-18%;background:url(skin/v-rec.webp) 0 0/100% 100%}
+#rec:active::before,.rec #rec::before{background-image:url(skin/v-rec-dn.webp)}
+.photo #rec::before{background-image:url(skin/p-rec.webp)}
+.photo #rec:active::before,.photo.wind #rec::before{background-image:url(skin/p-rec-dn.webp)}
+.photo.wind #rec{filter:none}
+#rec i,.photo #rec i,.rec #rec i,#rec:active i{position:relative;background:none;box-shadow:none;transform:none}
+#rec i::after,.photo #rec i::after{display:none}
+.rec #rec i{box-shadow:0 0 26px 6px #ff3a22a6,inset 0 0 22px #ff6a4d80}
+#flip i{position:relative;background:none;box-shadow:none}
+#flip i::before{content:"";position:absolute;inset:-27.3%;background:url(skin/v-flip.webp) 0 0/100% 100%}
+.photo #flip i::before{background-image:url(skin/p-flip.webp)}
+#flip:active i{transform:none}
+#flip:active i::before{background-image:url(skin/v-flip-dn.webp)}
+.photo #flip:active i::before{background-image:url(skin/p-flip-dn.webp)}
+#flip svg{position:relative;stroke:#e9e6de;filter:drop-shadow(0 -1px 0 #000)}
+.photo #flip svg{stroke:#26231d;filter:drop-shadow(0 1px 0 #fffc)}
+@media (orientation:portrait){.photo #finder{max-height:calc(100dvh - 420px - var(--top) - var(--bot))}}
+@media (orientation:portrait) and (max-height:690px){.photo #finder{max-height:calc(100dvh - 388px - var(--top) - var(--bot))}.photo #grip{padding-top:13px}.photo #grip,.photo #deck{gap:7px}}
+@media (orientation:landscape){body:not(.photo):not(.shop) #lid::after{display:none}.photo #door::after{left:-5px;right:-60vw}}
+</style>
 <i id="pop"></i>
 <script src="art.js?v=12"></script>
-<script src="film.js?v=12"></script>
-<script src="app.js?v=15"></script>
+<script src="film.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

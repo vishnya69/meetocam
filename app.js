@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=15;
+const VER=16;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -13,7 +13,7 @@ const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
 const MODES={SP:{bw:1,add:0,hz:9500,note:'30 минут на кассету, самая чёткая запись'},LP:{bw:1.45,add:.1,hz:6800,note:'Час на кассету. Мутнее, цвет сильнее плывёт'},EP:{bw:2,add:.24,hz:4600,note:'Полтора часа на кассету. Почти каша, звук глухой'}};
-const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',face:'environment'};
+const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',face:'environment'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(!MODES[S.mode])S.mode='SP';
 /* ---------- плёнки: у каждой своя картинка, звук и обложка ---------- */
@@ -445,7 +445,7 @@ const zoomOsd=()=>{
 const lcdFilm=()=>{const f=film(),n=f?f.size-f.used:0,k=f?f.id+n:'';if(k===lcd)return;lcd=k;const b=document.createElement('b');b.textContent=f?n:'--';$('count').replaceChildren(b,f?frames(n).split(' ')[1]:'');$('lm').textContent='ISO';$('num').textContent=f?stock(f.look).iso:'--'};
 const reels=(x=0)=>{
   if(isP()){lcdFilm();return 0}
-  const t=cur(),u=(t?.used||0)+x,q=Math.min(1,u/LEN);$('ra').setAttribute('r',Math.sqrt(2116-q*1540));$('rb').setAttribute('r',Math.sqrt(576+q*1540));
+  const t=cur(),u=(t?.used||0)+x,q=Math.min(1,u/LEN);for(const[a,b]of[['ra',2116-q*1540],['rb',576+q*1540]]){$(a).setAttribute('r',Math.sqrt(b));$(a).nextElementSibling.style.setProperty('--'+a,Math.sqrt(b)+'px')}
   const a=hms(u),b=t?'-'+ms((LEN-u)/RATE[S.mode]):'--:--';if(a+b!==lcd){lcd=a+b;$('count').textContent=a;$('num').textContent=b}
   return LEN-u;
 };
@@ -464,14 +464,12 @@ document.querySelectorAll('.key,#flip').forEach(b=>b.addEventListener('click',()
 $('rec').addEventListener('click',()=>buzz('heavy'));
 /* зерно пластика */
 {const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),d=g.createImageData(128,128);for(let i=0;i<d.data.length;i+=4){const v=Math.random()<.5?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=Math.random()*17}g.putImageData(d,0,0);document.documentElement.style.setProperty('--grain',`url(${c.toDataURL()})`);}
-/* кожа на фотоаппарате: мелкие бугорки с бликом сверху и тенью снизу, края плитки сходятся */
-{const n=150,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#1d1d20';g.fillRect(0,0,n,n);
-for(let i=0;i<620;i++){const x=Math.random()*n,y=Math.random()*n,q=2.2+Math.random()*3.2,a=Math.random()*3;for(const dx of[-n,0,n])for(const dy of[-n,0,n]){if(x+dx<-8||x+dx>n+8||y+dy<-8||y+dy>n+8)continue;for(const[o,f]of[[.9,'#0b0b0d'],[-.5,'#4a4a50'],[.1,'#2a2a2e']]){g.fillStyle=f;g.beginPath();g.ellipse(x+dx,y+dy+o,q,q*.72,a,0,7);g.fill()}}}
-document.documentElement.style.setProperty('--leather',`url(${c.toDataURL()})`);}
+/* нажатые кнопки грузим заранее, чтобы при касании картинка не моргала */
+for(const n of['p-key-dn','p-key-on','v-key-dn','p-rec-dn','v-rec-dn','p-flip-dn','v-flip-dn','v-led-on','p-bezel','p-door','p-key','p-rec','p-well','p-rock','p-flip','p-lamp','p-name'])new Image().src='skin/'+n+'.webp';
 const seg=(id,key,fn)=>{const r=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));$(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(mr)return say('Сначала останови запись.',2500);S[key]=v;keep();r();fn?.()};r()};
 addEventListener('resize',()=>eyeKey='');
 const note=()=>{$('modeNote').textContent=MODES[S.mode].note;tone();reels()};
-seg('mode','mode',note);seg('date','date');seg('mirror','mirror');seg('fmt','fmt',()=>size(S.fmt));
+seg('mode','mode',note);seg('date','date');seg('leaks','leaks');seg('mirror','mirror');seg('fmt','fmt',()=>size(S.fmt));
 const wv=()=>{$('wearV').textContent=S.wear+'%';tone()};
 $('wear').value=S.wear;$('wear').oninput=e=>{S.wear=+e.target.value;wv();keep()};
 $('turn').onclick=()=>{S.rot=(S.rot+1)%4;keep();if(src.kind!=='cam')say('Поворот сработает, когда включишь камеру.',3000)};
@@ -658,19 +656,27 @@ const clack=()=>{try{
   hit(0,.03,.9);hit(.055,.05,.6);for(let i=0;i<13;i++)hit(.2+i*.045,.02,.16+.05*Math.sin(i));
   const s=ck.createBufferSource(),f=ck.createBiquadFilter(),g=ck.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=2300;f.Q.value=.6;g.gain.value=.55;s.connect(f).connect(g).connect(ck.destination);s.start(t);
 }catch{}};
+/* свет включился не сразу в нужную силу: ждём, пока камера подстроится, иначе лицо выгорит */
+const probe=document.createElement('canvas');probe.width=24;probe.height=32;const pgx=probe.getContext('2d',{willReadFrequently:true});
+const settle=async()=>{
+  const t=performance.now();let was=-1,ok=0;await nap(170);
+  while(performance.now()-t<900){
+    pgx.drawImage(feed,0,0,24,32);const d=pgx.getImageData(0,0,24,32).data;let m=0;for(let i=0;i<d.length;i+=4)m+=d[i]+d[i+1]+d[i+2];m/=2304;
+    if(was>=0&&Math.abs(m-was)<1+was*.025){if(++ok>1)break}else ok=0;was=m;await nap(55)}
+};
 const snap=async()=>{
   const f=film();if(!f)return shop();if(snapping||busy)return;
   if(src.kind!=='cam')return startCam();
   if(feed.readyState<2)return;
   snapping=true;say('');const fl=S.flash!=='off',tor=fl&&!src.front&&torch(),pop=$('pop'),began=performance.now();pop.className='';
   try{
-    if(tor){await setTorch(true).catch(()=>{});await nap(260)}
+    if(tor){await setTorch(true).catch(()=>{});await settle()}
     else if(fl&&src.front){pop.className='pre';await nap(200)} /* экран светит в лицо вместо вспышки */
     const shot=grabFrame();
     if(fl){pop.className='';void pop.offsetWidth;pop.className='go'}
     clack();buzz('heavy');if(tor)setTorch(false).catch(()=>{});
     document.body.classList.add('wind');for(let i=0;i<6;i++)setTimeout(()=>{if(tg?.HapticFeedback)try{tg.HapticFeedback.selectionChanged()}catch{}else navigator.vibrate?.(6)},210+i*85);
-    const at=Date.now(),c={id:at,tape:f.id,kind:'shot',no:f.used+1,at,type:'image/jpeg',n:1,seed:Math.random()*1e9|0,date:S.date,flash:fl?.5:0,dev:0};
+    const at=Date.now(),c={id:at,tape:f.id,kind:'shot',no:f.used+1,at,type:'image/jpeg',n:1,seed:Math.random()*1e9|0,date:S.date,leaks:S.leaks,flash:fl?1:0,dev:0};
     const b=await new Promise(r=>shot.toBlob(r,'image/jpeg',.93)),buf=b&&await b.arrayBuffer();
     if(!buf||!await io('parts',s=>s.put({id:partId(at,0),buf}))||!await putClip(c)){await dropClip(c);say('Кадр не сохранился: в телефоне кончилось место.',0);return}
     f.used++;shots.push(c);await saveTape(f);lcdFilm();
@@ -697,8 +703,10 @@ const soak=async f=>{
   for(const[i,c]of todo.entries()){
     if(me!==labRun)return;const t=performance.now();$('dinfo').textContent=`Проявляю кадр ${base+i+1} из ${all.length}`;
     try{
-      const raw=await picture(await blobOf(c)),out=Film.develop(raw,{look:f.look,seed:c.seed,no:c.no,at:c.at,date:c.date,flash:c.flash});raw.done();
+      const neg=await blobOf(c),raw=await picture(neg),out=Film.develop(raw,{look:f.look,seed:c.seed,no:c.no,at:c.at,date:c.date,flash:c.flash,leaks:c.leaks});raw.done();
       const b=await new Promise(r=>out.toBlob(r,'image/jpeg',.9)),buf=await b.arrayBuffer(),th=mini(out);
+      /* негатив храним: по нему снимок можно будет напечатать заново */
+      const nb=await neg.arrayBuffer();await io('parts',s=>s.put({id:c.id+'-n',buf:nb}));
       if(!await io('parts',s=>s.put({id:partId(c.id,0),buf})))throw Error('склад');
       c.dev=1;c.thumb=th;c.w=out.width;c.h=out.height;await putClip(c);if(me!==labRun)return;
       const im=()=>{const q=new Image();q.src=th;q.alt='';return q},p=document.createElement('div');p.className='paper'+(c.w>c.h?' wide':'');p.append(im());$('bath').replaceChildren(p);buzz('light');
@@ -977,7 +985,7 @@ const tv=(()=>{
     }
     const p=pos();$('pos').textContent=hms(p);if(!drag)seek.value=p/total*1000;
     ang+=dt*(wind?wind.dir*(160+wind.sp*70):on?70:0);const q=total?p/total:0;
-    for(const[a,b]of[['ta',1-q],['tb',q]]){$(a).setAttribute('r',Math.sqrt(430+b*1500));$(a).nextElementSibling.setAttribute('transform',`rotate(${-ang} 50 50)`)}
+    for(const[a,b]of[['ta',1-q],['tb',q]]){const R=Math.sqrt(430+b*1500),e=$(a),w=e.nextElementSibling;e.setAttribute('r',R);w.style.setProperty('--'+a,R+'px');w.nextElementSibling.setAttribute('transform',`rotate(${-ang} 50 50)`)}
   };
   const next=()=>{if(i<list.length-1)load(i+1);else{on=false;fin=true;v.pause();show('END',0);icon()}};
   v.onended=()=>{if(on&&!wind)next()};
