@@ -1,7 +1,9 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=11;
+const VER=12;
+/* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
+const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
   if(v<=VER||document.body.classList.contains('rec')||src.kind==='cam')return;
   let seen='';try{seen=sessionStorage.getItem('upd');sessionStorage.setItem('upd',v)}catch{}
@@ -11,7 +13,7 @@ const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
 const MODES={SP:{bw:1,add:0,hz:9500,note:'30 минут на кассету, самая чёткая запись'},LP:{bw:1.45,add:.1,hz:6800,note:'Час на кассету. Мутнее, цвет сильнее плывёт'},EP:{bw:2,add:.24,hz:4600,note:'Полтора часа на кассету. Почти каша, звук глухой'}};
-const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:''};
+const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',face:'environment'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(!MODES[S.mode])S.mode='SP';
 /* ---------- плёнки: у каждой своя картинка, звук и обложка ---------- */
@@ -35,7 +37,7 @@ const say=(t,ms=6000)=>{$('msg').textContent=t;$('msg').hidden=!t;clearTimeout(m
    smr:  вертикальные столбы от ярких ламп (старые CCD)
    tape: сам сигнал на ленте: яркость и цвет с разной полосой, дрожь строк, шум
    out:  растягивание на экран */
-const gl=cv.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:true});
+const gl=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:!LITE,powerPreference:LITE?'low-power':'default'});
 const VS='attribute vec2 a;varying vec2 uv;void main(){uv=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
 const HEAD='precision highp float;varying vec2 uv;';
 const FS={
@@ -50,9 +52,11 @@ void main(){
   float y=dot(c,vec3(.299,.587,.114));
   c=mix(vec3(y),c,sat)*tint;
   c=lift+max(c,0.)*(1.-lift);
-  c=max(c,texture2D(old,uv).rgb*trail-.006*step(.01,trail));
+  vec3 pv=texture2D(old,uv).rgb;
+  c=max(c,pv*trail-.006*step(.01,trail));
   vec4 t=texture2D(o,uv);
-  gl_FragColor=vec4(mix(c,t.rgb,t.a),1.);
+  c=mix(c,t.rgb,t.a);
+  gl_FragColor=vec4(c,dot(mix(c,pv,.6),vec3(.299,.587,.114))); /* в прозрачности едет яркость для нечётных строк: полукадр пополам с прошлым */
 }`,
 smr:HEAD+`uniform sampler2D c;
 void main(){
@@ -60,17 +64,14 @@ void main(){
   for(int i=0;i<32;i++){vec3 q=texture2D(c,vec2(uv.x,(float(i)+.5)/32.)).rgb;s+=smoothstep(.93,1.,min(q.r,min(q.g,q.b)));}
   gl_FragColor=vec4(vec3(min(s/32.,.16)*3.),1.);
 }`,
-tape:HEAD+`uniform sampler2D cur,prv,smr;uniform vec2 R;uniform float t,seed,w,bw,hold,nz,cs,ghost,gray;
+/* сдвиг каждой строки считаем один раз на строку, а не на каждую точку */
+ln:HEAD+`uniform vec2 R;uniform float t,seed,w,hold;
 float h1(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
-float nl(float x,float l){float i=floor(x),f=fract(x);return mix(h2(vec2(i,l)),h2(vec2(i+1.,l)),f);}
 void main(){
-  float px=1./R.x,py=1./R.y;
   float ln=floor((1.-uv.y)*R.y);
-  float odd=mod(ln,2.);
-  if(hold>.5){ln-=odd;}
-  float y0=1.-(ln+.5)*py;
+  if(hold>.5)ln-=mod(ln,2.);
   float fromEnd=R.y-1.-ln;
   /* дрожь строк */
   float off=(n1(ln*.018+t*1.9)-.5)*(1.4+5.*w)+(h2(vec2(ln,seed))-.5)*(.5+2.*w);
@@ -84,55 +85,74 @@ void main(){
   float gate=smoothstep(.9-.5*w,1.08-.36*w,n1(t*.31+4.))*smoothstep(.02,.3,w);
   float c0=mix(fract(t*.11),.16+.1*n1(t*5.),hold)*R.y*1.2-R.y*.1;
   float amt=max(gate,hold*(.45+.5*w));
-  float bd=exp(-pow((ln-c0)/(9.+16.*w),2.))*amt;
+  float bd=min(exp(-pow((ln-c0)/(9.+16.*w),2.))*amt,1.);
   off+=bd*((h2(vec2(ln,seed+7.))-.5)*70.+18.);
+  float o=clamp(off/512.+.5,0.,.9999)*255.;
+  gl_FragColor=vec4(floor(o)/255.,fract(o),hs,bd);
+}`,
+/* цвет на ленте очень узкий, поэтому его хватает в четверть ширины и половину высоты */
+chr:HEAD+`uniform sampler2D cur,prv;uniform vec2 R;uniform float bw;
+void main(){
+  vec3 cc=vec3(0.);float sc=0.;
+  for(int i=-4;i<=4;i++){
+    float f=float(i),a=exp(-f*f/7.4);
+    vec2 q=vec2(uv.x+f*3.78*bw/R.x,uv.y+.75/R.y);
+    cc+=a*mix(texture2D(cur,q).rgb,texture2D(prv,q).rgb,.35);sc+=a;
+  }
+  cc/=sc;
+  float y=dot(cc,vec3(.299,.587,.114));
+  gl_FragColor=vec4((cc.b-y)*.5+.5,(cc.r-y)*.7+.5,0.,1.);
+}`,
+tape:HEAD+`uniform sampler2D cur,smr,lns,chr,nt;uniform vec2 R;uniform float t,seed,w,bw,hold,nz,cs,ghost,gray;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+/* шум берём из готовой картинки: строка целая, вдоль строки плавно */
+vec4 nl(float x,float l){float i=floor(x),f=x-i;f=f*f*(3.-2.*f);return texture2D(nt,vec2(mod(i+seed*57.,256.)+f+.5,mod(floor(l),256.)+.5)/256.);}
+void main(){
+  float px=1./R.x,py=1./R.y;
+  float ln=floor((1.-uv.y)*R.y);
+  float odd=mod(ln,2.);
+  if(hold>.5){ln-=odd;}
+  float y0=1.-(ln+.5)*py;
+  vec4 L=texture2D(lns,vec2(.5,y0));
+  float off=((floor(L.r*255.+.5)+L.g)/255.-.5)*512.,hs=L.b,bd=L.a;
   float x=uv.x+off*px;
   /* яркость: узкая полоса + подчёркивание контура */
   vec3 W=vec3(.299,.587,.114);
   float yn=0.,yw=0.,sn=0.,sw=0.;
-  float fld=odd*.6*(1.-hold);
+  float fld=odd*(1.-hold);
   for(int i=-4;i<=4;i++){
     float f=float(i);
     vec2 q=vec2(x+f*px*bw*1.05,y0);
-    float l=dot(mix(texture2D(cur,q).rgb,texture2D(prv,q).rgb,fld),W);
-    float a=exp(-f*f/1.9),b=exp(-(f+1.2)*(f+1.2)/9.);
+    vec4 k=texture2D(cur,q);
+    float l=mix(dot(k.rgb,W),k.a,fld),a=exp(-f*f/1.9),b=exp(-(f+1.2)*(f+1.2)/9.);
     yn+=l*a;sn+=a;yw+=l*b;sw+=b;
   }
   yn/=sn;yw/=sw;
   float Y=yn+(yn-yw)*(.75-.2*w);
-  Y+=(dot(texture2D(cur,vec2(x-19.*px,y0)).rgb,W)-yw)*ghost;
+  if(ghost>0.)Y+=(dot(texture2D(cur,vec2(x-19.*px,y0)).rgb,W)-yw)*ghost;
   Y+=texture2D(smr,vec2(x,.5)).r*.55;
-  /* цвет: очень узкая полоса, запаздывает вправо и вниз */
-  vec3 cc=vec3(0.);float sc=0.;
+  /* цвет запаздывает вправо и вниз */
   float sh=(3.5+5.*w)*bw*cs;
-  for(int i=-5;i<=5;i++){
-    float f=float(i),a=exp(-f*f/11.);
-    vec2 q=vec2(x+(f*3.1*bw-sh)*px,y0+py*(1.+2.*w));
-    vec2 q2=q+vec2(0.,py*2.);
-    cc+=a*(texture2D(cur,q).rgb*.4+texture2D(cur,q2).rgb*.25+texture2D(prv,q).rgb*.35);sc+=a;
-  }
-  cc/=sc;
-  float cy=dot(cc,W);
-  vec2 C=vec2((cc.b-cy)*.493,(cc.r-cy)*.877);
+  vec2 C=(texture2D(chr,vec2(x-sh*px,y0+py*(1.+2.*w))).rg-.5)*vec2(.493/.5,.877/.7);
   float X=uv.x*R.x;
-  float cl=floor(ln/2.);
-  vec2 cn=vec2(nl(X/26.,cl+seed*13.),nl(X/26.+50.,cl+seed*17.))-.5;
-  cn+=vec2(nl(X/90.,floor(ln/5.)+seed*5.),nl(X/90.+20.,floor(ln/5.)+seed*7.))-.5;
-  C+=cn*gray*(.035+.11*w)*(.55+.45*smoothstep(.02,.3,Y));
-  C*=(1.-.28*w)*(1.-hs*.8)*(1.-min(bd,1.)*.7);
+  if(gray>0.){
+    vec2 cn=nl(X/26.,ln/2.+seed*13.).rg+nl(X/90.,ln/5.+seed*5.+90.).ba-1.;
+    C+=cn*(.035+.11*w)*(.55+.45*smoothstep(.02,.3,Y));
+  }
+  C*=(1.-.28*w)*(1.-hs*.8)*(1.-bd*.7);
   C+=vec2(.006,.004)*sin(t*.5)*w*gray;
   /* шум яркости тянется вдоль строки */
-  float g=(nl(X/1.7,ln+seed*31.)-.5)*.6+(nl(X/5.,ln+seed*37.)-.5)*.5;
+  vec4 n3=nl(X/3.,ln+seed*41.);
+  float g=(nl(X/1.7,ln+seed*31.).r-.5)*.6+(nl(X/5.,ln+seed*37.).g-.5)*.5;
   Y+=g*nz*(.055+.15*w)*(1.15-.5*Y);
-  Y+=(hs*.55+bd*1.1)*(nl(X/3.,ln+seed*41.)-.42);
-  float sn2=step(.72-.3*min(bd,1.),nl(X/9.,ln+seed*43.))*min(bd,1.);
-  Y=mix(Y,.92,sn2*.75);
+  Y+=(hs*.55+bd*1.1)*(n3.b-.42);
+  if(bd>.01)Y=mix(Y,.92,step(.72-.3*bd,nl(X/9.,ln+seed*43.).a)*bd*.75);
   /* выпадения: короткие белые царапины с хвостом */
   float d=h2(vec2(ln,seed+11.));
   float th=1.-.0009-.012*w*w;
   if(d>th){
-    float s=h2(vec2(ln,seed+13.)),L=.015+.13*h2(vec2(ln,seed+17.))*(.4+w);
-    float u=(uv.x-s)/L;
+    float s=h2(vec2(ln,seed+13.)),L2=.015+.13*h2(vec2(ln,seed+17.))*(.4+w);
+    float u=(uv.x-s)/L2;
     if(u>0.&&u<1.)Y=mix(Y,.97,(1.-u)*.95);
   }
   Y=.045+Y*.9;
@@ -148,7 +168,7 @@ void main(){
 const prog={};
 const tex=()=>{const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);for(const[a,b]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,a,b);return x};
 const buf=(w,h)=>{const x=tex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,x,0);return{x,f,w,h}};
-let W=768,H=576,B=null,vt,ot;
+let W=768,H=576,B=null,vt,ot,nt;const UP=LITE?1:1.5;
 const initGL=()=>{
   for(const n in FS){
     const p=gl.createProgram();
@@ -158,14 +178,16 @@ const initGL=()=>{
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-  vt=tex();ot=tex();B=null;
+  vt=tex();ot=tex();nt=tex();B=null;
+  const d=new Uint8Array(262144);for(let i=0;i<d.length;i++)d[i]=Math.random()*256;
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,d);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.REPEAT);
 };
 const size=fmt=>{
   const tall=fmt==='3:4';W=tall?576:768;H=tall?768:576;
-  cv.width=W*1.5;cv.height=H*1.5;
+  cv.width=W*UP;cv.height=H*UP;
   document.documentElement.style.setProperty('--ar',tall?'3/4':'4/3');
-  if(B)for(const b of[B.a,B.b,B.s,B.t]){gl.deleteTexture(b.x);gl.deleteFramebuffer(b.f)}
-  B={a:buf(W,H),b:buf(W,H),s:buf(160,1),t:buf(W,H)};
+  if(B)for(const b of Object.values(B)){gl.deleteTexture(b.x);gl.deleteFramebuffer(b.f)}
+  B={a:buf(W,H),b:buf(W,H),s:buf(160,1),l:buf(1,H),c:buf(W/4,H/2),t:buf(W,H)};
   osd.width=W;osd.height=H;osdKey='';
 };
 const pass=(n,to,set)=>{
@@ -229,14 +251,15 @@ const drawDemo=t=>{
 /* ---------- кадр ---------- */
 let src={kind:'demo'},zoom=1,zWant=1,zHold=0,holdUntil=0,frameN=0,zShow=0;
 const setZoom=z=>{zWant=Math.min(10,Math.max(1,z));zShow=performance.now()+1300};
+const zoomStep=()=>{if(zHold)setZoom(zWant*Math.exp(zHold*(.012+.045*Math.abs(zHold))));zoom+=(zWant-zoom)*.35};
+const setSrc=o=>{src=o;document.body.classList.toggle('cam',o.kind==='cam')};
 const render=(hold=false)=>{
   const now=performance.now()/1000,frozen=hold||performance.now()<holdUntil;
   let el=null,w=0,h=0;
   if(src.kind==='demo'){drawDemo(now);el=demo;w=960;h=720}
   else if(src.kind==='img'){el=src.el;w=el.width;h=el.height}
   else if(src.el.readyState>=2&&src.el.videoWidth){el=src.el;w=el.videoWidth;h=el.videoHeight}
-  if(zHold)setZoom(zWant*Math.exp(zHold*(.012+.045*Math.abs(zHold))));
-  zoom+=(zWant-zoom)*.35;
+  zoomStep();
   if(el&&!(frozen&&!hold)&&(hold||frameN%T.step===0)){
     upload(vt,el);drawDate();
     [B.a,B.b]=[B.b,B.a];
@@ -246,16 +269,23 @@ const render=(hold=false)=>{
   }
   pass('smr',B.s,{c:B.a.x});
   frameN=(frameN+1)%997;
-  pass('tape',B.t,{cur:B.a.x,prv:B.b.x,smr:B.s.x,R:[W,H],t:now%3600,seed:frameN,w:wear(),bw:MODES[S.mode].bw,hold:frozen?1:0,nz:T.nz,cs:T.cs,ghost:T.ghost,gray:T.sat?1:0});
+  const t=now%3600,w1=wear(),hd=frozen?1:0,bw=MODES[S.mode].bw,sz=[W,H];
+  pass('ln',B.l,{R:sz,t,seed:frameN,w:w1,hold:hd});
+  pass('chr',B.c,{cur:B.a.x,prv:B.b.x,R:sz,bw});
+  pass('tape',B.t,{cur:B.a.x,smr:B.s.x,lns:B.l.x,chr:B.c.x,nt,R:sz,t,seed:frameN,w:w1,bw,hold:hd,nz:T.nz,cs:T.cs,ghost:T.ghost,gray:T.sat?1:0});
   pass('out',null,{c:B.t.x,R:[W,H]});
 };
 let last=0;
+/* кадров 25 в секунду, а экран телефона обновляется до 120: между кадрами спим, чтобы не греть */
+const again=ms=>ms>8?setTimeout(()=>requestAnimationFrame(loop),ms):requestAnimationFrame(loop);
 const loop=t=>{
-  requestAnimationFrame(loop);
-  if(!mr&&(document.body.classList.contains('home')||$('tv').classList.contains('open')))return;
-  if(t-last<39)return;last=t-last>200?t:last+40; /* PAL: 25 кадров в секунду */
-  if(gl.isContextLost())return;
-  render();motor();tick();
+  if(!mr&&(document.hidden||document.body.classList.contains('home')||$('tv').classList.contains('open')||$('dark').classList.contains('open')))return again(150);
+  if(t-last<39)return again(0);last=t-last>200?t:last+40;
+  const eye=S.kind==='photo'&&src.kind==='cam';
+  if(eye){zoomStep();aimEye();motor();tick();return again(LITE?30:0)}
+  if(gl.isContextLost())return again(200);
+  if(!(LITE&&src.kind==='demo'&&frameN%2&&++frameN)){render();if(mr)strip()}
+  motor();tick();again(LITE?Math.max(0,last+40-performance.now()-9):0);
 };
 
 /* ---------- звук: моно, узкая полоса, насыщение, плавание, шипение ---------- */
@@ -292,40 +322,55 @@ const motor=()=>{
 };
 const tone=()=>{if(!A)return;const w=wear(),hz=MODES[S.mode].hz*(1-.3*w)*T.hz;A.lp.frequency.value=A.lp2.frequency.value=hz;A.wow.gain.value=.0003+.0016*w;A.flu.gain.value=.00001+.00009*w;A.hiss.gain.value=.006+.03*w;A.hg.gain.value=.002+.006*w};
 
-/* ---------- камера ---------- */
-let hinted=0,camS,micS,micN,face='environment',lampOn=false,busy=false,wake;
+/* ---------- камера ----------
+   Телеграм на Андроиде спрашивает разрешение при каждом включении камеры и ответ не запоминает.
+   Поэтому включаем только то, чего ещё нет, а размер кадра меняем на ходу, без нового запроса. */
+let hinted=0,camS,micS,micN,face=S.face==='user'?'user':'environment',lampOn=false,busy=false,noMic=false,wake;
+const live=m=>m?.getTracks()[0]?.readyState==='live';
+const camSize=()=>S.kind==='photo'?{width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:24}}
+  :LITE?{width:{ideal:960},height:{ideal:720},frameRate:{ideal:25}}:{width:{ideal:1280},height:{ideal:960},frameRate:{ideal:30}};
 const stopCam=()=>{camS?.getTracks().forEach(t=>t.stop());camS=null};
-const startCam=async()=>{
-  if(busy)return false;busy=true;say('');
+const stopMic=()=>{micS?.getTracks().forEach(t=>t.stop());micS=null;micN?.disconnect();micN=null};
+const inTgDroid=()=>LITE&&!!tg;
+const startCam=async swap=>{
+  if(busy)return false;busy=true;say('');const photo=S.kind==='photo';
   try{
-    audio();
+    if(!photo)audio();
     if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(Error(),{name:'NotAllowedError'});
-    const video={facingMode:{ideal:face},width:{ideal:1280},height:{ideal:960},frameRate:{ideal:30}};
-    stopCam();
-    const live=micS?.getAudioTracks()[0]?.readyState==='live';
-    const au={echoCancellation:false,noiseSuppression:false,autoGainControl:true};
-    let st,quiet=false;
-    try{st=await navigator.mediaDevices.getUserMedia(live?{video}:{video,audio:au})}
-    catch(e){if(live)throw e;st=await navigator.mediaDevices.getUserMedia({video});quiet=true}
-    if(asleep){st.getTracks().forEach(t=>t.stop());back=true;return false}
-    camS=new MediaStream(st.getVideoTracks());
-    if(st.getAudioTracks().length){micS=new MediaStream(st.getAudioTracks());micN?.disconnect();micN=ac.createMediaStreamSource(micS);micN.connect(A.inp)}
-    feed.srcObject=camS;await feed.play();
-    src={kind:'cam',el:feed,front:(camS.getVideoTracks()[0].getSettings?.().facingMode||face)==='user'};zWant=zoom=1;
-    const cap=camS.getVideoTracks()[0].getCapabilities?.()||{};
-    lampOn=false;$('lamp').classList.remove('on');$('lamp').hidden=!cap.torch;
-    $('gate').hidden=true;
+    const needV=swap||!live(camS),needA=!photo&&!live(micS)&&!noMic;
+    if(needV)stopCam();
+    if(needV||needA){
+      const video={facingMode:{ideal:face},...camSize()},audioQ={echoCancellation:false,noiseSuppression:false,autoGainControl:true};let st;
+      try{st=await navigator.mediaDevices.getUserMedia({...(needV&&{video}),...(needA&&{audio:audioQ})})}
+      catch(e){if(!needA)throw e;noMic=true;if(needV)st=await navigator.mediaDevices.getUserMedia({video})}
+      if(asleep){st?.getTracks().forEach(t=>t.stop());back=true;return false}
+      if(st?.getVideoTracks().length)camS=new MediaStream(st.getVideoTracks());
+      if(st?.getAudioTracks().length){micS=new MediaStream(st.getAudioTracks());micN?.disconnect();micN=ac.createMediaStreamSource(micS);micN.connect(A.inp)}
+    }
+    if(feed.srcObject!==camS)feed.srcObject=camS;await feed.play();
+    const tr=camS.getVideoTracks()[0];
+    setSrc({kind:'cam',el:feed,front:(tr.getSettings?.().facingMode||face)==='user'});if(needV)zWant=zoom=1;eyeKey='';
+    lampOn=false;lampUI();$('gate').hidden=true;
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
-    if(quiet)say('Микрофон закрыт, на плёнке будет только шипение.');
-    else if(S.fmt==='4:3'&&innerHeight>innerWidth&&!hinted++)say('Поверни телефон боком: в кадр влезет больше.',4500);
+    if(!photo&&noMic&&!live(micS))say('Микрофон закрыт, на плёнке будет только шипение.');
+    else if(!photo&&S.fmt==='4:3'&&innerHeight>innerWidth&&!hinted++)say('Поверни телефон боком: в кадр влезет больше.',4500);
     return true;
   }catch(e){
-    src={kind:'demo'};$('gate').hidden=document.body.classList.contains('shop');
+    setSrc({kind:'demo'});$('gate').hidden=document.body.classList.contains('shop');
     say(e.name==='NotFoundError'?'Камера не нашлась.'
       :e.name==='NotReadableError'?'Камера занята другим приложением. Закрой его и попробуй ещё раз.'
-      :'Доступа к камере нет. Если ты только что разрешил, нажми ещё раз. '+(window.claude?'В приложении Claude камера закрыта: открой MeetoCam в Телеграме или Safari.':tg?'Если не помогло, проверь в настройках айфона, что Телеграму можно пользоваться камерой и микрофоном.':'Если не помогло, проверь доступ к камере в настройках Safari.'),0);
+      :'Доступа к камере нет. Если ты только что разрешил, нажми ещё раз. '+(window.claude?'В приложении Claude камера закрыта: открой MeetoCam в Телеграме или браузере.':tg?'Если не помогло, проверь в настройках телефона, что Телеграму можно пользоваться камерой и микрофоном.':'Если не помогло, проверь доступ к камере в настройках браузера.'),0);
     return false;
   }finally{busy=false}
+};
+/* смена «видео/фото»: камера та же, только просим у неё другой размер */
+const refit=()=>{if(S.kind==='photo')stopMic();const t=camS?.getVideoTracks()[0];if(live(camS))t.applyConstraints(camSize()).catch(()=>{})};
+const torch=()=>!!camS?.getVideoTracks()[0]?.getCapabilities?.().torch;
+const setTorch=on=>camS.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]});
+const lampUI=()=>{
+  const ph=S.kind==='photo',on=ph?S.flash!=='off':lampOn;
+  $('lamp').hidden=!ph&&!(src.kind==='cam'&&torch());$('lamp').firstChild.textContent=ph?'Вспышка':'Свет';
+  $('lamp').classList.toggle('on',on);$('lamp').setAttribute('aria-pressed',on);
 };
 
 /* ---------- лента ----------
@@ -335,6 +380,15 @@ const LEN=1800,SHOT=5; /* SHOT: сколько секунд показывать
 const RATE={SP:1,LP:.5,EP:1/3},BITS={SP:5e6,LP:2.8e6,EP:1.9e6};
 let tapes=[],clips=[];
 const cur=()=>tapes.find(t=>t.id===S.cur&&!t.done);
+/* фотоплёнки и снимки лежат отдельно от кассет и сцен */
+let films=[],shots=[];
+const isP=()=>S.kind==='photo';
+const film=()=>films.find(f=>f.id===S.film&&!f.done);
+const item=()=>isP()?film():cur();
+const shotsOf=f=>shots.filter(c=>c.tape===f.id).sort((a,b)=>a.no-b.no);
+const frames=n=>word(n,'кадр','кадра','кадров');
+const stock=id=>TAPES[id]||Film.stocks[id];
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const of=t=>clips.filter(c=>c.tape===t.id).sort((a,b)=>a.at-b.at);
 const hms=s=>{s=Math.max(0,Math.floor(s));return`${Math.floor(s/3600)}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`};
 const ms=s=>{s=Math.max(0,Math.ceil(s));return`${Math.floor(s/60)}:${pad(s%60)}`};
@@ -361,7 +415,16 @@ const dropClip=async c=>{await io('clips',s=>s.delete(c.id));await io('parts',s=
 
 /* ---------- запись ---------- */
 let mr,t0=0,recRate=1;
-const TYPES=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+/* порядок важен: H.264 телефон сжимает отдельной микросхемой, а VP9 процессором, и тогда он греется */
+const TYPES=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4;codecs=avc1.640028,opus','video/mp4;codecs=avc1.42E01F,opus','video/webm;codecs=h264,opus','video/webm;codecs=avc1,opus',...(LITE?['video/webm;codecs=vp8,opus']:[]),'video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+/* лента кадров: два маленьких снимка в секунду. По ним видик показывает картинку при перемотке */
+const sm=document.createElement('canvas'),sg=sm.getContext('2d');let strips=[],stripT=0;
+const strip=()=>{
+  const now=performance.now();if(now-stripT<490)return;stripT=now;
+  const q=288/Math.max(W,H);if(sm.width!==Math.round(W*q)||sm.height!==Math.round(H*q)){sm.width=Math.round(W*q);sm.height=Math.round(H*q)}
+  sg.drawImage(cv,0,0,sm.width,sm.height);const o={t:(now-t0)/1000,b:null},l=strips;l.push(o);sm.toBlob(async b=>{if(b)o.b=await b.arrayBuffer()},'image/jpeg',.62);
+};
+const putStrip=(id,n,l)=>io('parts',s=>s.put({id:id+'-s'+String(n).padStart(5,'0'),t:l.map(o=>o.t),f:l.map(o=>o.b)}));
 const thumb=()=>{const c=document.createElement('canvas');c.width=cv.width/4.8;c.height=cv.height/4.8;c.getContext('2d').drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)};
 const recStart=()=>{
   const tape=cur();if(!tape){shop();return false}
@@ -370,16 +433,16 @@ const recStart=()=>{
   const st=new MediaStream([...cv.captureStream(25).getVideoTracks(),...A.out.stream.getAudioTracks()]);
   const type=TYPES.find(t=>MediaRecorder.isTypeSupported(t))||'',opt={videoBitsPerSecond:BITS[S.mode],audioBitsPerSecond:128000,videoKeyFrameIntervalDuration:2000};
   try{mr=new MediaRecorder(st,{mimeType:type||undefined,...opt})}catch{mr=new MediaRecorder(st,opt)}
-  const id=Date.now(),me=mr;let n=0,queue=[],chain=Promise.resolve(),spare=[];recRate=RATE[S.mode];
+  const id=Date.now(),me=mr;let n=0,queue=[],chain=Promise.resolve(),spare=[];recRate=RATE[S.mode];strips=[];stripT=0;
   render();const clip={id,tape:tape.id,kind:'video',at:id,mode:S.mode,thumb:thumb(),sec:0,type:(me.mimeType||type||'video/mp4').split(';')[0]};
   /* каждые несколько секунд кусок сразу уходит на склад: если телефон уснёт, снятое не пропадёт */
   const flush=()=>{
-    if(!queue.length)return;const b=new Blob(queue),i=n++,sec=(performance.now()-t0)/1000;queue=[];
-    chain=chain.then(async()=>{const buf=await b.arrayBuffer();if(!await io('parts',s=>s.put({id:partId(id,i),clip:{...clip,sec},buf})))spare[i]=b});
+    if(!queue.length)return;const b=new Blob(queue),i=n++,sec=(performance.now()-t0)/1000,fr=strips.filter(o=>o.b);queue=[];strips=strips.filter(o=>!o.b);
+    chain=chain.then(async()=>{const buf=await b.arrayBuffer();if(!await io('parts',s=>s.put({id:partId(id,i),clip:{...clip,sec},buf})))spare[i]=b;if(fr.length)await putStrip(id,i,fr)});
   };
   me.ondataavailable=e=>{if(!e.data.size)return;queue.push(e.data);if(queue.length>=4)flush()};
   me.onstop=async()=>{
-    const sec=(performance.now()-t0)/1000;mr=null;
+    const sec=(performance.now()-t0)/1000;mr=null;await new Promise(r=>setTimeout(r,60));
     document.body.classList.remove('rec');$('tl').hidden=true;$('rec').setAttribute('aria-label','Запись');try{tg?.disableClosingConfirmation()}catch{}
     tape.used=Math.min(LEN,tape.used+sec*recRate);reels();await saveTape(tape);
     if(me.mimeType)clip.type=me.mimeType.split(';')[0];
@@ -399,18 +462,24 @@ const recStart=()=>{
 };
 const recStop=()=>{if(mr?.state==='recording')mr.stop()};
 let shown='',zs='',lcd='';
+const zoomOsd=()=>{
+  $('zb').classList.toggle('up',src.kind==='cam'&&performance.now()<zShow);
+  const z=zoom.toFixed(1);
+  if(z!==zs){zs=z;$('zx').textContent='×'+z;$('zf').style.width=Math.log(zoom)/Math.log(10)*100+'%';$('rock').setAttribute('aria-valuenow',z)}
+};
+const lcdFilm=()=>{const f=film(),n=f?f.size-f.used:0,k=f?f.id+n:'';if(k===lcd)return;lcd=k;const b=document.createElement('b');b.textContent=f?n:'--';$('count').replaceChildren(b,f?frames(n).split(' ')[1]:'');$('lm').textContent='ISO';$('num').textContent=f?stock(f.look).iso:'--'};
 const reels=(x=0)=>{
+  if(isP()){lcdFilm();return 0}
   const t=cur(),u=(t?.used||0)+x,q=Math.min(1,u/LEN);$('ra').setAttribute('r',Math.sqrt(2116-q*1540));$('rb').setAttribute('r',Math.sqrt(576+q*1540));
   const a=hms(u),b=t?'-'+ms((LEN-u)/RATE[S.mode]):'--:--';if(a+b!==lcd){lcd=a+b;$('count').textContent=a;$('num').textContent=b}
   return LEN-u;
 };
 const tick=()=>{
+  if(isP()){zoomOsd();return}
   const live=mr?(performance.now()-t0)/1000:0,left=reels(live*recRate);
   const top=S.mode+(cur()&&left<120?(frameN%24<14?' END':'    '):'');
   if(top!==shown){$('tr').textContent=shown=top;$('lm').textContent=S.mode}
-  $('zb').classList.toggle('up',src.kind==='cam'&&performance.now()<zShow);
-  const z=zoom.toFixed(1);
-  if(z!==zs){zs=z;$('zx').textContent='×'+z;$('zf').style.width=Math.log(zoom)/Math.log(10)*100+'%';$('rock').setAttribute('aria-valuenow',z)}
+  zoomOsd();
   if(mr){const c=hms(live).replace(/^0:/,'');if($('clock').textContent!==c)$('clock').textContent=c;if(left<=0)recStop()}
 };
 
@@ -421,6 +490,7 @@ $('rec').addEventListener('click',()=>buzz('heavy'));
 /* зерно пластика */
 {const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),d=g.createImageData(128,128);for(let i=0;i<d.data.length;i+=4){const v=Math.random()<.5?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=Math.random()*17}g.putImageData(d,0,0);document.documentElement.style.setProperty('--grain',`url(${c.toDataURL()})`);}
 const seg=(id,key,fn)=>{const r=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));$(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(mr)return say('Сначала останови запись.',2500);S[key]=v;keep();r();fn?.()};r()};
+addEventListener('resize',()=>eyeKey='');
 const note=()=>{$('modeNote').textContent=MODES[S.mode].note;tone();reels()};
 seg('mode','mode',note);seg('date','date');seg('mirror','mirror');seg('fmt','fmt',()=>size(S.fmt));
 const wv=()=>{$('wearV').textContent=S.wear+'%';tone()};
@@ -431,11 +501,11 @@ $('set').onclick=()=>$('panel').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>e.target===d&&d.close()));
 $('on').onclick=startCam;
-$('rec').onclick=async()=>{if(mr)return recStop();if(!cur())return shop();if(src.kind==='demo'&&!await startCam())return;recStart()};
-$('flip').onclick=async()=>{face=face==='user'?'environment':'user';await startCam()};
-$('lamp').onclick=async()=>{lampOn=!lampOn;try{await camS.getVideoTracks()[0].applyConstraints({advanced:[{torch:lampOn}]});$('lamp').classList.toggle('on',lampOn);$('lamp').setAttribute('aria-pressed',lampOn)}catch{lampOn=false;say('Свет не включился.',2500)}};
-$('shelf').onclick=()=>{if(mr)return say('Сначала останови запись.',2500);const t=cur();if(t&&of(t).length)tv.open(t);else if(tapes.some(t=>t.done))room();else say('Смотреть пока нечего: сними первую сцену.',2800)};
-$('title').oninput=e=>{const t=cur();if(t){t.title=e.target.value;saveTape(t)}};$('title').onkeydown=e=>e.key==='Enter'&&e.target.blur();
+$('rec').onclick=async()=>{if(isP())return snap();if(mr)return recStop();if(!cur())return shop();if(src.kind==='demo'&&!await startCam())return;recStart()};
+$('flip').onclick=async()=>{if(busy||snapping)return;S.face=face=face==='user'?'environment':'user';keep();await startCam(true)};
+$('lamp').onclick=async()=>{if(S.kind==='photo'){S.flash=S.flash==='off'?'on':'off';keep();return lampUI()}lampOn=!lampOn;try{await setTorch(lampOn)}catch{lampOn=false;say('Свет не включился.',2500)}lampUI()};
+$('shelf').onclick=()=>{if(isP())return room();if(mr)return say('Сначала останови запись.',2500);const t=cur();if(t&&of(t).length)tv.open(t);else if(tapes.some(t=>t.done))room();else say('Смотреть пока нечего: сними первую сцену.',2800)};
+$('title').oninput=e=>{const t=item();if(t){t.title=e.target.value;saveTape(t)}};$('title').onkeydown=e=>e.key==='Enter'&&e.target.blur();
 /* качелька: чем дальше увёл палец, тем быстрее едет зум; отпустил, и она вернулась */
 {
   const r=$('rock'),lever=r.querySelector('i');let pid=null;
@@ -466,73 +536,105 @@ const nextGift=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMont
 let pick='',state='',taps=0;
 const face2={};['hi','love','sleep','cool','shock','laugh','dizzy','cry','huh','wink'].forEach(m=>{const i=new Image();i.src='mito/'+m+'.webp';face2[m]=i});
 const mito=(mood,head,text)=>{const i=$('mi'),u='mito/'+mood+'.webp';if(!i.src.endsWith(u))i.src=u;i.classList.remove('pop');void i.offsetWidth;i.classList.add('pop');$('mh').textContent=head;$('mt').textContent=text};
-const look=id=>{T=TAPES[id];tone();const r=document.documentElement.style;T.line.forEach((c,i)=>r.setProperty('--s'+(i+1),c))};
-const acts=(...a)=>$('buy').replaceChildren(...a.map(([t,fn,cl])=>{const b=document.createElement('button');b.textContent=t;if(cl)b.className=cl;if(fn)b.onclick=()=>{buzz('light');fn()};else b.disabled=true;return b}));
-const view=(id)=>{for(const n of['racks','sign','now','wait'])$(n).hidden=n!==id;state=id};
-const racks=()=>{if(!$('racks').children.length)$('racks').append(...Art.looks.map(l=>{const b=document.createElement('button');b.className='boxy';b.dataset.id=l;b.setAttribute('aria-label',TAPES[l].name);b.append(Art.front(l));b.onclick=()=>{buzz('light');choose(l)};return b}));$('racks').querySelectorAll('.boxy').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===pick))};
-const choose=id=>{pick=id;look(id);racks();mito(TAPES[id].mood,TAPES[id].name,TAPES[id].say);$('racks').querySelector(`[data-id=${id}]`).scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});acts(['Взять эту плёнку',naming])};
+const look=id=>{if(TAPES[id]){T=TAPES[id];tone()}const r=document.documentElement.style;stock(id).line.forEach((c,i)=>r.setProperty('--s'+(i+1),c))};
+const buttons=(box,a)=>{$(box).hidden=!a.length;$(box).replaceChildren(...a.map(([t,fn,cl])=>{const b=document.createElement('button');b.textContent=t;if(cl)b.className=cl;if(fn)b.onclick=()=>{buzz('light');fn()};else b.disabled=true;return b}))};
+const acts=(...a)=>buttons('buy',a);
+const view=(id)=>{for(const n of['start','racks','sign','now','wait'])$(n).hidden=n!==id;state=id};
+const racks=()=>{
+  const ph=isP(),R=$('racks');
+  if(R.dataset.k!==S.kind){R.dataset.k=S.kind;R.replaceChildren(...(ph?Object.keys(Film.stocks):Art.looks).map(l=>{const b=document.createElement('button');b.className='boxy'+(ph?' can':'');b.dataset.id=l;b.setAttribute('aria-label',stock(l).name);b.append(ph?Art.can(l):Art.front(l));b.onclick=()=>{buzz('light');choose(l)};return b}));R.scrollLeft=0}
+  R.querySelectorAll('.boxy').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===pick))};
+const choose=id=>{pick=id;look(id);racks();const q=stock(id);mito(q.mood,q.name,q.say);$('racks').querySelector(`[data-id=${id}]`).scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});acts(['Назад',menu,'alt'],['Взять эту плёнку',naming])};
+/* видео или фото: меняем корпус, видоискатель и размер кадра у камеры */
+const setKind=k=>{
+  S.kind=k;keep();const ph=k==='photo';document.body.classList.toggle('photo',ph);
+  $('sys').textContent=ph?'35 мм':'PAL 25 к/с';$('shelf').firstChild.textContent=ph?'Полка':'Смотреть';$('reel').firstChild.textContent=ph?'Плёнка':'Кассета';$('tr').hidden=ph;
+  $('rec').setAttribute('aria-label',ph?'Снять кадр':'Запись');$('title').setAttribute('aria-label',ph?'Подпись на плёнке':'Подпись на кассете');
+  if(lampOn){setTorch(false).catch(()=>{});lampOn=false}lcd=shown='';eyeKey='';refit();lampUI();insert(item());
+};
+const toChrome=()=>{const u=location.origin+location.pathname;try{tg.openLink(u,{try_browser:'chrome'})}catch{open(u,'_blank')}};
+/* ---- главный экран: видео или фото ---- */
+const menu=()=>{
+  if(mr)return say('Сначала останови запись.',2500);if(snapping)return;
+  say('');document.body.classList.add('shop');$('gate').hidden=true;$('out').hidden=!(src.kind==='cam'&&item());view('start');
+  const v=cur(),f=film(),soon='Новая 1 '+MONA[nextGift().getMonth()],first=!tapes.length&&!films.length;
+  const card=(k,name,art,note)=>{const b=document.createElement('button');b.dataset.k=k;const a=document.createElement('div');a.className='art';a.append(art);const n=document.createElement('b'),e=document.createElement('em');n.textContent=name;e.textContent=note;b.append(a,n,e);b.onclick=()=>{buzz('light');setKind(k);shop()};return b};
+  $('start').replaceChildren(
+    card('video','Видео',Art.front(v?v.look:'home',v?{title:v.title,img:v.pic}:{}),v?'Осталось '+ms((LEN-v.used)/RATE[S.mode]):S.month!==month()?'Кассета ждёт тебя':soon),
+    card('photo','Фото',Art.can(f?f.look:'sun',f?{title:f.title}:{}),f?'Осталось '+frames(f.size-f.used):S.fmonth!==month()?'Плёнка ждёт тебя':soon));
+  mito(first?'hi':'wink',first?'Привет, я Мито!':'Что снимаем?',inTgDroid()?'Видео или фото? А в Chrome камера спросит разрешение всего один раз.':first?'Раз в месяц дарю кассету и фотоплёнку. Что снимаем сегодня?':'Видео на кассету или фото на плёнку?');
+  acts(...(tapes.some(t=>t.done)||films.some(t=>t.done)?[['Полка',room,'alt']]:[]),...(inTgDroid()?[['Открыть в Chrome',toChrome,'alt']]:[]));
+};
+const gifted=()=>isP()?S.fmonth:S.month,setGift=m=>{if(isP())S.fmonth=m;else S.month=m;keep()};
 const shop=()=>{
-  if(mr)return say('Сначала останови запись.',2500);
-  say('');document.body.classList.add('shop');$('gate').hidden=true;$('out').hidden=!(src.kind==='cam'&&cur());
-  const t=cur();
+  if(mr)return say('Сначала останови запись.',2500);if(snapping)return;
+  const t=item();say('');document.body.classList.add('shop');$('gate').hidden=true;$('out').hidden=!(src.kind==='cam'&&t);
   if(t)return loaded(t);
   document.body.classList.add('empty');
-  if(S.month!==month())return gift();
+  if(gifted()!==month())return gift();
   waiting();
 };
 const gift=()=>{
-  pick='';view('racks');racks();acts(['Выбери плёнку']);
+  pick='';view('racks');racks();acts(['Назад',menu,'alt'],['Выбери плёнку']);
   const m=MON[new Date().getMonth()];
-  if(tapes.length)mito('hi',m+' пришёл!','Держи плёнку на весь месяц. Всего 30 минут, так что береги кадры.');
-  else mito('hi','Привет, я Мито!','Раз в месяц дарю одну плёнку, 30 минут. Мало? Зато каждый кадр дорог.');
+  if(isP())mito('hi',films.length?m+' пришёл!':'Фотоплёнка в подарок',`${Film.SIZE} кадров на весь месяц. Что вышло, узнаешь только после проявки.`);
+  else if(tapes.length)mito('hi',m+' пришёл!','Держи плёнку на весь месяц. Всего 30 минут, так что береги кадры.');
+  else mito('hi','Кассета в подарок','30 минут на весь месяц. Мало? Зато каждый кадр дорог.');
 };
 const naming=()=>{
   view('sign');const d=new Date();$('name').value=MON[d.getMonth()]+' '+d.getFullYear();
-  mito('wink','Как назовём?','Имя останется на коробке и на полке.');
+  mito('wink','Как назовём?',isP()?'Имя останется на альбоме и на полке.':'Имя останется на коробке и на полке.');
   acts(['Назад',()=>{view('racks');choose(pick)},'alt'],['Зарядить',take]);
 };
 $('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 const take=async()=>{
-  const t={id:'t'+Date.now(),look:pick,title:$('name').value.trim()||MON[new Date().getMonth()],fmt:S.fmt,born:Date.now(),used:0,done:0,cover:null};
-  tapes.push(t);S.cur=t.id;S.month=month();keep();saveTape(t);try{navigator.storage?.persist?.()}catch{}
+  const title=$('name').value.trim()||MON[new Date().getMonth()],now=Date.now();let t;
+  if(isP()){t={id:'f'+now,kind:'film',look:pick,title,born:now,size:Film.SIZE,used:0,done:0,dev:0};films.push(t);S.film=t.id}
+  else{t={id:'t'+now,look:pick,title,fmt:S.fmt,born:now,used:0,done:0,cover:null};tapes.push(t);S.cur=t.id}
+  setGift(month());saveTape(t);try{navigator.storage?.persist?.()}catch{}
   insert(t);leave();
 };
-const insert=t=>{document.body.classList.toggle('empty',!t);$('title').value=t?.title||'';if(t){look(t.look);S.fmt=t.fmt;size(t.fmt);$('fmt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===t.fmt))}reels()};
+const insert=t=>{
+  document.body.classList.toggle('empty',!t);$('title').value=t?.title||'';
+  if(t){look(t.look);if(t.kind!=='film'){S.fmt=t.fmt;size(t.fmt);$('fmt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===t.fmt))}}
+  reels()};
 const leave=async()=>{
-  const t=cur();if(t)look(t.look);document.body.classList.remove('shop');
+  const t=item();if(t)look(t.look);document.body.classList.remove('shop');eyeKey='';
   document.body.classList.add('load');setTimeout(()=>document.body.classList.remove('load'),750);buzz('heavy');
-  if(src.kind!=='cam'){$('gate').hidden=false;await startCam()}
+  if(src.kind!=='cam'||!isP()&&!live(micS)&&!noMic){$('gate').hidden=src.kind==='cam';await startCam()}
 };
 const loaded=t=>{
-  insert(t);view('now');const n=of(t),left=(LEN-t.used)/RATE[S.mode];
+  insert(t);view('now');const ph=isP(),n=ph?t.used:of(t).length,all=ph?t.size:LEN;
   const d=document.createElement('div');d.innerHTML='<strong></strong><em></em><u><i></i></u><span></span>';
-  d.querySelector('strong').textContent=t.title;d.querySelector('em').textContent='Осталось '+ms(left);d.querySelector('i').style.width=Math.max(2,t.used/LEN*100)+'%';
-  d.querySelector('span').textContent=`${n.length?word(n.length,'сцена','сцены','сцен')+' на ленте':'Лента чистая'}. Режим ${S.mode}.`;
-  $('now').replaceChildren(Art.front(t.look,{title:t.title,img:t.pic}),d);
-  mito(src.kind==='cam'?'wink':'hi',src.kind==='cam'?'Кассета на месте':'С возвращением!',n.length?'Пишем дальше, сцена за сценой. Переснять нельзя, и в этом вся прелесть.':'30 минут на целый месяц. Снимай то, к чему захочешь вернуться.');
-  const any=tapes.some(x=>x.done);
-  acts([n.length?'Вытащить':'Другую',()=>n.length?eject(t):undo(t),'alt'],...(any?[['Полка',room,'alt']]:[]),['Снимать',leave]);
+  d.querySelector('strong').textContent=t.title;d.querySelector('em').textContent=ph?'Осталось '+frames(t.size-t.used):'Осталось '+ms((LEN-t.used)/RATE[S.mode]);d.querySelector('i').style.width=Math.max(2,t.used/all*100)+'%';
+  d.querySelector('span').textContent=ph?`«${stock(t.look).name}», ISO ${stock(t.look).iso}`:`${n?word(n,'сцена','сцены','сцен')+' на ленте':'Лента чистая'}. Режим ${S.mode}.`;
+  const a=ph?Art.can(t.look,{title:t.title}):Art.front(t.look,{title:t.title,img:t.pic});if(ph)a.className='can';$('now').replaceChildren(a,d);
+  const on=src.kind==='cam';
+  if(ph)mito(on?'wink':'hi',on?'Плёнка на месте':'С возвращением!',n?'Подглядеть нельзя. Снимки увидишь, когда проявим.':'Целься не спеша: кадров мало, а переснять нельзя.');
+  else mito(on?'wink':'hi',on?'Кассета на месте':'С возвращением!',n?'Пишем дальше, сцена за сценой. Переснять нельзя, и в этом вся прелесть.':'30 минут на целый месяц. Снимай то, к чему захочешь вернуться.');
+  acts(['Назад',menu,'alt'],[n?'Вытащить':'Другую',()=>n?eject(t):undo(t),'alt'],['Снимать',leave]);
 };
-const undo=async t=>{tapes=tapes.filter(x=>x!==t);io('tapes',s=>s.delete(t.id));S.cur='';S.month='';keep();shop()};
+const undo=async t=>{if(isP()){films=films.filter(x=>x!==t);S.film=''}else{tapes=tapes.filter(x=>x!==t);S.cur=''}io('tapes',s=>s.delete(t.id));setGift('');shop()};
 const eject=t=>{
-  const g=nextGift(),has=S.month!==month();
-  mito('shock','Точно вытащить?',has?'Дописать её потом не выйдет.':`Дописать её потом не выйдет, а новую подарю 1 ${MONA[g.getMonth()]}.`);
-  acts(['Оставить',()=>loaded(t),'alt'],['Вытащить',()=>finish(t),'bad']);
+  const g=nextGift(),has=gifted()!==month(),ph=isP(),a=ph?'Доснять её потом не выйдет':'Дописать её потом не выйдет';
+  mito('shock','Точно вытащить?',has?a+'.':`${a}, а новую подарю 1 ${MONA[g.getMonth()]}.`);
+  acts(['Оставить',()=>loaded(t),'alt'],['Вытащить',()=>ph?finishFilm(t):finish(t),'bad']);
 };
+const finishFilm=async(f,full)=>{f.done=Date.now();S.film='';keep();await saveTape(f);buzz('heavy');insert(null);document.body.classList.remove('load');shop();lab(f,full)};
 const finish=async(t,full)=>{
   t.done=Date.now();S.cur='';keep();await saveTape(t);buzz('heavy');insert(null);
   document.body.classList.remove('load');shop();room();hold(t,full?'Плёнка кончилась! Кассета готова.':'Кассета готова. Покрути её.');
 };
 const waiting=()=>{
-  view('wait');const g=nextGift(),n=Math.ceil((g-Date.now())/864e5),last=tapes.filter(t=>t.done).sort((a,b)=>b.done-a.done)[0];
+  view('wait');const ph=isP(),g=nextGift(),n=Math.ceil((g-Date.now())/864e5),all=[...tapes,...films].filter(t=>t.done),last=(ph?films:tapes).filter(t=>t.done).sort((a,b)=>b.done-a.done)[0];
   if(last)look(last.look);
   $('leaf').querySelector('b').textContent=MON[g.getMonth()];$('leaf').querySelector('span').textContent='1';
   $('wait').querySelector('p').textContent=`До новой плёнки ${word(n,'день','дня','дней')}. Самое время пересмотреть то, что уже снято.`;
-  mito('sleep','Плёнки кончились',`Следующую подарю 1 ${MONA[g.getMonth()]}.`);
-  acts(tapes.some(t=>t.done)?['Открыть полку',room]:['Ждём']);
+  mito('sleep',ph?'Кадры кончились':'Плёнки кончились',`Следующую подарю 1 ${MONA[g.getMonth()]}.`);
+  acts(['Назад',menu,'alt'],...(all.length?[['Открыть полку',room]]:[]));
 };
 /* секрет: семь раз щёлкнуть Мито по носу, и он даст плёнку вне очереди */
-$('mi').onclick=()=>{buzz('light');taps++;clearTimeout($('mi').t);$('mi').t=setTimeout(()=>taps=0,2500);if(taps>=7&&!cur()&&S.month===month()){taps=0;S.month='';keep();gift();mito('love','Ладно, уговорил','Держи ещё одну. Только никому.')}};
+$('mi').onclick=()=>{buzz('light');taps++;clearTimeout($('mi').t);$('mi').t=setTimeout(()=>taps=0,2500);if(taps>=7&&state==='wait'&&!item()&&gifted()===month()){taps=0;setGift('');gift();mito('love','Ладно, уговорил','Держи ещё одну. Только никому.')}};
 $('out').onclick=leave;
 $('reel').onclick=$('win').onclick=shop;
 
@@ -541,15 +643,124 @@ const meta=t=>{const c=of(t),v=c.filter(x=>x.kind==='video').length,p=c.length-v
 const facts=t=>{const m=meta(t),a=day(m.c[0]?.at||t.born),b=day(t.done||Date.now());return['Снято: '+(a===b?a:a+' – '+b),[m.v&&word(m.v,'сцена','сцены','сцен'),m.p&&word(m.p,'фото','фото','фото'),hms(m.sec).replace(/^0:/,'')].filter(Boolean).join(', '),`Плёнка «${TAPES[t.look].name}»`]};
 const art=t=>({look:t.look,title:t.title,fmt:t.fmt,mito:face2.hi.naturalWidth?face2.hi:null});
 const room=()=>{
-  if(mr)return;document.body.classList.add('home');
-  const list=tapes.filter(t=>t.done).sort((a,b)=>a.done-b.done);
-  $('cnt').textContent=list.length?word(list.length,'кассета','кассеты','кассет'):'';
-  const el=list.map(t=>{const b=document.createElement('button');b.setAttribute('aria-label','Кассета '+t.title);b.append(Art.spine(art(t)));b.onclick=()=>{buzz('light');hold(t)};return b});
+  if(mr||snapping)return;document.body.classList.add('home');
+  const list=[...tapes,...films].filter(t=>t.done).sort((a,b)=>a.done-b.done),nt=list.filter(t=>t.kind!=='film').length,nf=list.length-nt;
+  $('cnt').textContent=[nt&&word(nt,'кассета','кассеты','кассет'),nf&&word(nf,'плёнка','плёнки','плёнок')].filter(Boolean).join(', ');
+  const el=list.map(t=>{const b=document.createElement('button'),f=t.kind==='film';
+    b.setAttribute('aria-label',f?(t.dev?'Альбом ':'Непроявленная плёнка ')+t.title:'Кассета '+t.title);
+    if(f&&!t.dev){b.className='can';b.append(Art.can(t.look,{title:t.title}))}else b.append(f?Art.album(t):Art.spine(art(t)));
+    b.onclick=()=>{buzz('light');f?t.dev?album(t):lab(t):hold(t)};return b});
   const i=new Image();i.src='mito/'+(list.length?'cool':'huh')+'.webp';i.alt='';
-  if(!list.length){const p=document.createElement('p');p.textContent='Пока пусто. Отснятые кассеты встанут сюда, и их можно будет покрутить в руках и пересмотреть.';el.push(p)}
+  if(!list.length){const p=document.createElement('p');p.textContent='Пока пусто. Сюда встанут отснятые кассеты и альбомы с фотографиями.';el.push(p)}
   $('rows').replaceChildren(...el,i);
 };
-$('roomx').onclick=()=>{document.body.classList.remove('home');if(!document.body.classList.contains('shop')&&!cur())shop()};
+$('roomx').onclick=()=>{document.body.classList.remove('home');if(document.body.classList.contains('shop')){if(state==='start')menu()}else if(!item())shop();else if(src.kind==='cam')feed.play().catch(()=>{})};
+
+/* ---------- фотоаппарат ----------
+   Кадр сохраняется таким, каким его увидела камера, и никому не показывается.
+   Зерно, цвет и засветы появляются только в проявочной. */
+let snapping=false,eyeKey='',ck=null;
+const aimEye=()=>{
+  const m=src.front&&S.mirror==='on'?-1:1,z=zoom.toFixed(3),k=[S.rot,m,z].join();if(k===eyeKey)return;eyeKey=k;
+  const e=$('eye'),w=e.clientWidth,h=e.clientHeight,q=S.rot%2;feed.style.width=(q?h:w)+'px';feed.style.height=(q?w:h)+'px';
+  feed.style.transform=`translate(-50%,-50%) scale(${z*m},${z}) rotate(${S.rot*90}deg)`;
+};
+const grabFrame=()=>{
+  const tall=innerHeight>=innerWidth,a=tall?2/3:3/2,q=S.rot%2,vw=feed.videoWidth,vh=feed.videoHeight,fw=q?vh:vw,fh=q?vw:vh;
+  const cw=Math.min(fw,fh*a)/zoom,ch=cw/a,k=Math.max(1200,Math.min(2048,Math.max(cw,ch)))/Math.max(cw,ch),c=document.createElement('canvas');c.width=Math.round(cw*k);c.height=Math.round(ch*k);
+  const g=c.getContext('2d'),sw=q?ch:cw,sh=q?cw:ch;g.imageSmoothingQuality='high';g.translate(c.width/2,c.height/2);if(src.front&&S.mirror==='on')g.scale(-1,1);g.rotate(S.rot*Math.PI/2);
+  g.drawImage(feed,(vw-sw)/2,(vh-sh)/2,sw,sh,-sw*k/2,-sh*k/2,sw*k,sh*k);return c;
+};
+/* щелчок затвора и короткая протяжка плёнки */
+const clack=()=>{try{
+  ck??=new(window.AudioContext||window.webkitAudioContext)();ck.resume();const t=ck.currentTime+.01,b=ck.createBuffer(1,ck.sampleRate*.9,ck.sampleRate),d=b.getChannelData(0),sr=ck.sampleRate;
+  const hit=(at,len,v)=>{const a=at*sr|0;for(let i=0;i<len*sr&&a+i<d.length;i++)d[a+i]+=(Math.random()*2-1)*v*Math.exp(-i/(len*sr*.22))};
+  hit(0,.03,.9);hit(.055,.05,.6);for(let i=0;i<13;i++)hit(.2+i*.045,.02,.16+.05*Math.sin(i));
+  const s=ck.createBufferSource(),f=ck.createBiquadFilter(),g=ck.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=2300;f.Q.value=.6;g.gain.value=.55;s.connect(f).connect(g).connect(ck.destination);s.start(t);
+}catch{}};
+const snap=async()=>{
+  const f=film();if(!f)return shop();if(snapping||busy)return;
+  if(src.kind!=='cam')return startCam();
+  if(feed.readyState<2)return;
+  snapping=true;say('');const fl=S.flash!=='off',tor=fl&&!src.front&&torch(),pop=$('pop'),began=performance.now();pop.className='';
+  try{
+    if(tor){await setTorch(true).catch(()=>{});await nap(260)}
+    else if(fl&&src.front){pop.className='pre';await nap(200)} /* экран светит в лицо вместо вспышки */
+    const shot=grabFrame();
+    if(fl){pop.className='';void pop.offsetWidth;pop.className='go'}
+    clack();buzz('heavy');if(tor)setTorch(false).catch(()=>{});
+    document.body.classList.add('wind');for(let i=0;i<6;i++)setTimeout(()=>{if(tg?.HapticFeedback)try{tg.HapticFeedback.selectionChanged()}catch{}else navigator.vibrate?.(6)},210+i*85);
+    const at=Date.now(),c={id:at,tape:f.id,kind:'shot',no:f.used+1,at,type:'image/jpeg',n:1,seed:Math.random()*1e9|0,date:S.date,flash:fl?.5:0,dev:0};
+    const b=await new Promise(r=>shot.toBlob(r,'image/jpeg',.93)),buf=b&&await b.arrayBuffer();
+    if(!buf||!await io('parts',s=>s.put({id:partId(at,0),buf}))||!await putClip(c)){await dropClip(c);say('Кадр не сохранился: в телефоне кончилось место.',0);return}
+    f.used++;shots.push(c);await saveTape(f);lcdFilm();
+    await nap(Math.max(0,950-(performance.now()-began)));
+    if(f.used>=f.size){snapping=false;await finishFilm(f,true)}
+  }catch(e){console.error(e);say('Кадр не вышел. Попробуй ещё раз.',3000)}
+  finally{snapping=false;document.body.classList.remove('wind');if(pop.className==='pre')pop.className=''}
+};
+
+/* ---------- проявочная ---------- */
+let roll=null,labRun=0,bigN=0,bigU='';
+const picture=async b=>{const i=new Image(),u=URL.createObjectURL(b);i.src=u;await i.decode();i.done=()=>URL.revokeObjectURL(u);return i};
+const mini=(c,l=420)=>{const k=l/Math.max(c.width,c.height),e=document.createElement('canvas');e.width=Math.round(c.width*k);e.height=Math.round(c.height*k);const g=e.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,0,0,e.width,e.height);return e.toDataURL('image/jpeg',.82)};
+const close=id=>$(id).classList.remove('open');
+const lab=(f,full)=>{
+  roll=f;const n=shotsOf(f).filter(c=>!c.dev).length,c=Art.can(f.look,{title:f.title});c.className='can';
+  $('dt').textContent=f.title;$('bath').replaceChildren(c);$('rope').replaceChildren();$('dbar').hidden=true;
+  $('dinfo').textContent=n?(full?'Плёнка кончилась! ':'')+`${frames(n)} ${n%10===1&&n%100!==11?'ждёт':'ждут'} проявки. Никто их ещё не видел, даже ты.`:'На этой плёнке пусто.';
+  buttons('dact',n?[['Позже',()=>$('darkx').click(),'alt'],['Проявить',()=>soak(f)]]:[['Выбросить',()=>trash(f)]]);$('dark').classList.add('open');
+};
+const soak=async f=>{
+  const me=++labRun,all=shotsOf(f),todo=all.filter(c=>!c.dev),base=all.length-todo.length,bar=$('dbar').firstChild;let bad=0;
+  buttons('dact',[]);$('dbar').hidden=false;bar.style.width=base/all.length*100+'%';
+  for(const[i,c]of todo.entries()){
+    if(me!==labRun)return;const t=performance.now();$('dinfo').textContent=`Проявляю кадр ${base+i+1} из ${all.length}`;
+    try{
+      const raw=await picture(await blobOf(c)),out=Film.develop(raw,{look:f.look,seed:c.seed,no:c.no,at:c.at,date:c.date,flash:c.flash});raw.done();
+      const b=await new Promise(r=>out.toBlob(r,'image/jpeg',.9)),buf=await b.arrayBuffer(),th=mini(out);
+      if(!await io('parts',s=>s.put({id:partId(c.id,0),buf})))throw Error('склад');
+      c.dev=1;c.thumb=th;c.w=out.width;c.h=out.height;await putClip(c);if(me!==labRun)return;
+      const im=()=>{const q=new Image();q.src=th;q.alt='';return q},p=document.createElement('div');p.className='paper'+(c.w>c.h?' wide':'');p.append(im());$('bath').replaceChildren(p);buzz('light');
+      await nap(Math.max(60,(i<4?1000:i<10?620:380)-(performance.now()-t)));
+      const s=document.createElement('span');s.append(im());$('rope').prepend(s);while($('rope').children.length>7)$('rope').lastChild.remove();
+    }catch(e){console.error(e);bad++}
+    bar.style.width=(base+i+1)/all.length*100+'%';
+  }
+  Film.free();if(me!==labRun)return;
+  if(bad){$('dinfo').textContent=`Не проявилось: ${frames(bad)}.`;buttons('dact',[['Ещё раз',()=>soak(f)],...(bad<all.length?[['Смотреть остальное',()=>dry(f),'alt']]:[])]);return}
+  dry(f);
+};
+const dry=async f=>{f.dev=Date.now();await saveTape(f);buzz('heavy');close('dark');if(document.body.classList.contains('home'))room();else shop();album(f)};
+$('darkx').onclick=()=>{labRun++;close('dark');Film.free();room()};
+const trash=async f=>{for(const c of shotsOf(f))await dropClip(c);shots=shots.filter(c=>c.tape!==f.id);films=films.filter(x=>x!==f);await io('tapes',s=>s.delete(f.id));close('dark');close('album');room()};
+
+/* ---------- альбом ---------- */
+const album=f=>{
+  roll=f;const l=shotsOf(f).filter(c=>c.dev);$('at').textContent=f.title;$('ainfo').textContent=`${frames(l.length)}, плёнка «${stock(f.look).name}», ISO ${stock(f.look).iso}`;
+  $('prints').replaceChildren(...l.map((c,i)=>{const b=document.createElement('button'),q=new Image();q.src=c.thumb;q.alt='Кадр '+c.no;q.loading='lazy';q.style.aspectRatio=c.w+'/'+c.h;b.style.setProperty('--a',(Math.sin(c.seed)*2.2).toFixed(2)+'deg');b.append(q);b.onclick=()=>{buzz('light');big(i)};return b}));
+  let armed=false;buttons('aact',[['Выбросить',()=>{if(armed)return trash(f);armed=true;const b=$('aact').firstChild;b.textContent='Точно?';b.className='bad'},'alt'],...(l.length?[['Сохранить все',async()=>{const a=[];for(const c of l)a.push(await shotFile(f,c));share(a,$('ainfo'),'Сохранено. Альбом остаётся на полке.')}]]:[])]);
+  $('album').classList.add('open');
+};
+$('albumx').onclick=()=>{close('album');room()};
+const shotFile=async(f,c)=>new File([await blobOf(c)],`${fileName(f)}-${pad(c.no)}.jpg`,{type:'image/jpeg'});
+const bigList=()=>shotsOf(roll).filter(c=>c.dev);
+const big=async(i,dir=0)=>{
+  const l=bigList();bigN=Math.max(0,Math.min(l.length-1,i));const c=l[bigN],im=$('bim');$('bt').textContent=`${bigN+1} из ${l.length}`;$('binfo').textContent='';$('big').classList.add('open');
+  if(!dir)im.src=c.thumb;
+  buttons('bact',[['Повернуть',()=>spin90(c),'alt'],['Сохранить',async()=>share([await shotFile(roll,c)],$('binfo'),'Сохранено.'),'main']]);
+  try{const b=await blobOf(c);if(l[bigN]!==c)return;const u=URL.createObjectURL(b);im.src=u;if(bigU)URL.revokeObjectURL(bigU);bigU=u}catch{$('binfo').textContent='Этот кадр не открылся.'}
+};
+$('bigx').onclick=()=>{close('big');$('bim').removeAttribute('src');if(bigU)URL.revokeObjectURL(bigU);bigU='';album(roll)};
+const spin90=async c=>{
+  const i=await picture(await blobOf(c)),e=document.createElement('canvas');e.width=i.naturalHeight;e.height=i.naturalWidth;const g=e.getContext('2d');g.translate(e.width/2,e.height/2);g.rotate(Math.PI/2);g.drawImage(i,-i.naturalWidth/2,-i.naturalHeight/2);i.done();
+  const b=await new Promise(r=>e.toBlob(r,'image/jpeg',.94)),buf=await b.arrayBuffer();if(!await io('parts',s=>s.put({id:partId(c.id,0),buf})))return;c.thumb=mini(e);c.w=e.width;c.h=e.height;await putClip(c);big(bigN);
+};
+{const st=$('stage'),im=$('bim');let x0=null,dx=0;
+  st.onpointerdown=e=>{x0=e.clientX;dx=0;im.style.transition='none';try{st.setPointerCapture(e.pointerId)}catch{}};
+  st.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;im.style.transform=`translateX(${dx}px)`};
+  st.onpointerup=st.onpointercancel=()=>{if(x0===null)return;x0=null;im.style.transition='';im.style.transform='';const n=bigList().length;if(Math.abs(dx)>50){const q=bigN+(dx<0?1:-1);if(q>=0&&q<n){buzz('light');big(q)}}};
+  addEventListener('keydown',e=>{if($('big').classList.contains('open')&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))big(bigN+(e.key==='ArrowRight'?1:-1))})}
 
 /* ---------- коробка в руках: крутится пальцем, с инерцией и светом ---------- */
 let held=null,rx=-8,ry=90,vx=0,vy=0,goal=null,spin=0,grab=null,digi=null;
@@ -648,20 +859,23 @@ const digitize=async t=>{
   busyD=false;spin=0;goal=-24+Math.round(ry/360)*360;setTimeout(()=>$('bar').hidden=true,900);if(held===t)grid();
 };
 let dl=null;try{window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{})}catch{}
-const saveAll=async()=>{
-  const files=digi,i=$('info');let can=false;try{can=!!navigator.canShare?.({files})}catch{}
-  if(can)try{await navigator.share({files});i.textContent='Сохранено. Кассета остаётся на полке.';return}catch(e){if(e.name==='AbortError')return}
+const share=async(files,i,done='Сохранено. Кассета остаётся на полке.')=>{
+  let can=false;try{can=!!navigator.canShare?.({files})}catch{}
+  if(can)try{await navigator.share({files});i.textContent=done;return}catch(e){if(e.name==='AbortError')return}
   if(window.claude){if(!dl){i.textContent='Здесь сохранить нельзя.';return}try{for(const f of files)await dl.save({filename:f.name,data:f});i.textContent='Сохранено.'}catch{i.textContent='Не сохранилось, нажми ещё раз.'}return}
+  if(inTgDroid()){i.textContent='Телеграм на Андроиде не даёт мини-приложениям сохранять файлы. Если снимать в Chrome, сохранение работает.';return}
   for(const f of files){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);await new Promise(r=>setTimeout(r,350))}
-  i.textContent=tg?'Нет файла? Значит, Телеграм не пустил.':'Сохранено. Кассета остаётся на полке.';
+  i.textContent=tg?'Нет файла? Значит, Телеграм не пустил.':done;
 };
+const saveAll=()=>share(digi,$('info'));
 
 /* ---------- телевизор с видиком ----------
    Сцены идут подряд, как на ленте. По ленте нельзя прыгнуть, её можно только перемотать:
-   палец на шкале или на кнопке крутит плёнку туда, а на экране бежит картинка с полосами. */
+   палец на шкале или на кнопке крутит плёнку туда, а на экране бежит картинка с полосами.
+   При перемотке сам ролик не трогаем: картинку берём из ленты кадров, поэтому она видна всегда. */
 const tv=(()=>{
-  const v=$('vid'),im=$('pic'),fx=$('fx'),c2=fx.getContext('2d'),seek=$('seek');
-  let list=[],off=[],total=0,i=0,on=false,pt=0,pl=0,u='',name='',turnN=0,busy=false,wind=null,w=0,drag=false,lastSeek=0,settle=0,tickT=0,osdT=0,ang=0,phase=0,fin=false;
+  const v=$('vid'),im=$('pic'),fx=$('fx'),c2=fx.getContext('2d'),seek=$('seek'),pc=document.createElement('canvas'),pg=pc.getContext('2d');
+  let list=[],off=[],total=0,i=0,on=false,pt=0,pl=0,u='',name='',turnN=0,busy=false,wind=null,w=0,drag=false,settle=0,dark=0,tickT=0,osdT=0,ang=0,phase=0,fin=false,sess=0,ahead=null;
   const PLAY='M7 4v16l13-8z',PAUSE='M6 5h4v14H6zM14 5h4v14h-4z';
   const ph=()=>list[i]?.kind==='photo';
   const show=(t,ms=1500)=>{$('vo').textContent=t;osdT=ms?performance.now()+ms:0};
@@ -669,62 +883,117 @@ const tv=(()=>{
   const pos=()=>wind?w:Math.min(total,off[i]+Math.min(list[i].sec,ph()?pt:v.currentTime||0));
   const at=p=>{let n=0;while(n<off.length-1&&off[n+1]<=p)n++;return n};
   const fail=t=>{$('vt').textContent=`Сцена ${i+1} не открылась: ${t}`;on=false;wind=null;icon()};
+  /* следующую сцену достаём со склада заранее, чтобы чёрный промежуток был короче */
+  const fetchClip=c=>{if(ahead?.id===c.id){const q=ahead.p;ahead=null;return q}return blobOf(c)};
+  const prep=()=>{const c=list[i+1];if(c&&ahead?.id!==c.id&&(c.n||0)<30){const q=blobOf(c);q.catch(()=>{});ahead={id:c.id,p:q}}};
   const load=async(n,from=0)=>{
-    i=n;const me=++turnN,c=list[n];busy=true;pt=from;let b;
-    try{b=await blobOf(c)}catch(e){if(me===turnN){busy=false;fail(e.message)}return}
+    i=n;const me=++turnN,c=list[n];busy=true;dark=performance.now()+420;pt=from;let b;
+    try{b=await fetchClip(c)}catch(e){if(me===turnN){busy=false;fail(e.message)}return}
     if(me!==turnN||!$('tv').classList.contains('open'))return;
     if(u)URL.revokeObjectURL(u);u=URL.createObjectURL(b);const p=c.kind==='photo';im.hidden=!p;v.hidden=p;
     if(p){v.pause();im.src=u;busy=false;return}
     await new Promise(r=>{const done=()=>{v.removeEventListener('loadeddata',done);r()};v.addEventListener('loadeddata',done);setTimeout(done,2500);v.src=u;v.load();if(from)v.addEventListener('loadedmetadata',()=>{try{v.currentTime=from}catch{}},{once:true});if(on&&!wind)v.play().catch(()=>{})});
-    if(me===turnN)busy=false;
+    if(me===turnN){busy=false;if(on)setTimeout(()=>me===turnN&&prep(),900)}
   };
   const run=()=>{if(ph())return;v.play().catch(e=>{if(e.name==='NotAllowedError'){on=false;icon()}})};
+
+  /* ---- лента кадров ---- */
+  const reel=new Map();
+  const thumbImg=c=>{const q=new Image();q.src=c.thumb||'';return q};
+  const loadReel=async c=>{
+    const o={t:[],f:[],bm:new Map(),th:thumbImg(c)};reel.set(c.id,o);if(c.kind==='photo')return o;
+    const l=await io('parts',s=>s.getAll(IDBKeyRange.bound(c.id+'-s',c.id+'-s~')),'readonly');
+    if(Array.isArray(l))for(const q of l){o.t.push(...q.t);o.f.push(...q.f)}
+    return o;
+  };
+  /* старые сцены сняты без ленты: один раз достаём из ролика опорные кадры и запоминаем */
+  const develop=async(c,o,my)=>{
+    if(c.sec>900||typeof VideoDecoder==='undefined')return;
+    const M=await import('./lib/mediabunny.min.mjs'),inp=new M.Input({source:new M.BlobSource(await blobOf(c)),formats:M.ALL_FORMATS});
+    try{
+      const tr=await inp.getPrimaryVideoTrack();if(!tr||!await tr.canDecode())return;
+      const ps=new M.EncodedPacketSink(tr),keys=[];let p=await ps.getFirstPacket(),z=p?.timestamp||0;
+      while(p&&my===sess){if(!keys.length||p.timestamp-keys[keys.length-1]>.4)keys.push(p.timestamp);p=await ps.getNextKeyPacket(p)}
+      let want=keys;if(c.sec/Math.max(1,keys.length)>3&&c.sec<240){want=[];for(let q=0;q<c.sec;q+=.5)want.push(z+q)}
+      const tall=tr.displayHeight>tr.displayWidth,cs=new M.CanvasSink(tr,{[tall?'height':'width']:288,poolSize:1}),l=[];
+      for await(const q of cs.canvasesAtTimestamps(want)){
+        if(my!==sess)return;if(!q)continue;
+        const b=await new Promise(r=>q.canvas.toBlob?q.canvas.toBlob(r,'image/jpeg',.62):q.canvas.convertToBlob({type:'image/jpeg',quality:.62}).then(r));
+        if(b){const a={t:Math.max(0,q.timestamp-z),b:await b.arrayBuffer()};l.push(a);o.t.push(a.t);o.f.push(a.b)}
+      }
+      for(let k=0;k<l.length;k+=16)await putStrip(c.id,k/16,l.slice(k,k+16));
+    }finally{inp.dispose?.()}
+  };
+  const gather=async my=>{
+    for(const c of list){if(my!==sess)return;await loadReel(c)}
+    for(const c of list){const o=reel.get(c.id);if(my!==sess)return;if(c.kind==='video'&&!o.f.length)try{await develop(c,o,my)}catch(e){console.warn('лента кадров',e)}}
+  };
+  const near=(a,q)=>{let l=0,h=a.length-1;while(l<h){const m=l+h+1>>1;a[m]<=q?l=m:h=m-1}return l};
+  const need=(o,k)=>{if(k<0||k>=o.f.length||o.bm.has(k))return;o.bm.set(k,null);createImageBitmap(new Blob([o.f[k]],{type:'image/jpeg'})).then(b=>{o.bm.set(k,b)}).catch(()=>{});
+    if(o.bm.size>40)for(const[x,b]of o.bm){if(Math.abs(x-k)>12){b?.close?.();o.bm.delete(x)}if(o.bm.size<=26)break}};
+  const picture=(p,dir)=>{
+    const n=at(p),o=reel.get(list[n].id);if(!o)return null;
+    if(o.f.length){const k=near(o.t,p-off[n]);for(let q=0;q<6;q++)need(o,k+q*dir);for(let q=0;q<5;q++)for(const e of[k-q,k+q]){const b=o.bm.get(e);if(b)return b}}
+    return o.th.complete&&o.th.naturalWidth?o.th:null;
+  };
+
+  /* ---- рисуем ---- */
+  const nzc=document.createElement('canvas');nzc.width=512;nzc.height=256;
+  {const g=nzc.getContext('2d');for(let y=0;y<256;y++){let x=-Math.random()*40;while(x<512){const l=6+Math.random()*Math.random()*90,a=Math.random();g.fillStyle=a<.5?`rgba(255,255,255,${a*.9})`:`rgba(0,0,0,${(a-.5)*.7})`;g.fillRect(x,y,l,1);x+=l}}}
+  const streaks=(y,h,a)=>{c2.globalAlpha=a;c2.drawImage(nzc,Math.random()*200,Math.random()*(256-Math.min(200,h/2)),300,Math.min(200,Math.max(2,h/2)),0,y,fx.width,h);c2.globalAlpha=1};
+  /* пустая лента: чёрный экран, чуть живой от шума */
+  const blank=()=>{
+    const W=fx.width,H=fx.height;c2.globalAlpha=1;c2.fillStyle='#060607';c2.fillRect(0,0,W,H);streaks(0,H,.13);const y=(performance.now()/2600%1)*(H+70)-70;streaks(y,46,.1);
+    streaks(H-9,9,.4);if(Math.random()<.28){c2.fillStyle='#ffffff99';c2.fillRect(Math.random()*W*.8,Math.random()*H,14+Math.random()*50,1.5)}
+  };
+  const draw=(sp,dir,p)=>{
+    const W=fx.width,H=fx.height,src=picture(p,dir),k=Math.min(1,sp/14);
+    if(src){const sw=src.width||src.naturalWidth,sh=src.height||src.naturalHeight,q=Math.min(W/sw,H/sh);pg.fillStyle='#000';pg.fillRect(0,0,W,H);pg.drawImage(src,(W-sw*q)/2,(H-sh*q)/2,sw*q,sh*q);
+      pg.globalCompositeOperation='saturation';pg.globalAlpha=.2+.3*k;pg.fillStyle='#777';pg.fillRect(0,0,W,H);pg.globalCompositeOperation='source-over';pg.globalAlpha=1;pc.ok=true}
+    if(!pc.ok)return blank();
+    c2.globalAlpha=1;c2.drawImage(pc,0,(Math.random()-.5)*4*k);streaks(0,H,.05);
+    /* полосы трекинга: картинка в них съезжает вбок, сверху светлый шум */
+    const n=sp>7?3:2,bh=H*(.045+.02*k);
+    for(let b=0;b<n;b++){
+      const y0=(((b/n+phase)%1)+1)%1*(H+bh)-bh;
+      for(let y=0;y<bh;y+=4){const yy=Math.round(y0+y),e=Math.sin(Math.PI*(y+2)/bh);if(yy<0||yy>H-4)continue;c2.drawImage(pc,0,yy,W,4,dir*(6+34*e),yy,W,4);streaks(yy,4,.16+.5*e)}
+    }
+  };
   /* перемотка: разгоняется, как настоящая, и притормаживает у цели */
   const start=(dir,target=null)=>{
     if(!list.length)return;
     if(wind){wind.target=target;if(wind.dir!==dir){wind.dir=dir;wind.sp=3}}
-    else{w=fin?total:pos();fin=false;v.pause();wind={dir,target,sp:3};buzz('rigid')}
+    else{w=fin?total:pos();fin=false;v.pause();pc.ok=false;wind={dir,target,sp:3};buzz('rigid')}
     icon();
   };
   const stop=()=>{
-    if(!wind)return;const p=w,n=at(p),end=p>=total-.05;wind=null;settle=performance.now()+260;buzz('rigid');
+    if(!wind)return;const p=w,n=at(p),end=p>=total-.05;wind=null;settle=performance.now()+4000;buzz('rigid');
     fin=end;if(end)on=false;
-    if(n!==i||busy)load(n,p-off[n]);else if(ph())pt=p-off[i];else try{v.currentTime=p-off[i]}catch{}
+    if(n!==i||busy){load(n,p-off[n]);dark=0}else if(ph())pt=p-off[i];else try{v.currentTime=p-off[i]}catch{}
     if(on){run();show('PLAY')}else show(end?'END':'PAUSE');icon();
   };
-  const draw=(sp,dir)=>{
-    const W=fx.width,H=fx.height,src=ph()?im:v,ok=ph()?im.complete&&im.naturalWidth:v.readyState>=2&&v.videoWidth,k=Math.min(1,sp/14);
-    c2.globalAlpha=1;
-    if(ok&&!busy){const sw=src.videoWidth||src.naturalWidth,sh=src.videoHeight||src.naturalHeight,q=Math.min(W/sw,H/sh),dw=sw*q,dh=sh*q,jx=(Math.random()-.5)*3*k,jy=(Math.random()-.5)*7*k;c2.fillStyle='#000';c2.fillRect(0,0,W,H);try{c2.drawImage(src,(W-dw)/2+jx,(H-dh)/2+jy,dw,dh)}catch{}}
-    c2.globalCompositeOperation='saturation';c2.globalAlpha=.35+.45*k;c2.fillStyle='#777';c2.fillRect(0,0,W,H);c2.globalCompositeOperation='source-over';c2.globalAlpha=1;
-    const n=2+Math.round(k*3),bh=H*(.05+.035*k);
-    for(let b=0;b<n;b++){
-      const y0=(((b/n+phase)%1)+1)%1*(H+bh)-bh;
-      for(let y=0;y<bh;y+=3){const e=Math.sin(Math.PI*y/bh),dx=dir*(10+70*e*Math.random());try{c2.drawImage(fx,0,Math.max(0,y0+y),W,3,dx,y0+y,W,3)}catch{}
-        for(let q=0;q<5;q++){c2.fillStyle=Math.random()<.62?`rgba(240,240,245,${.25+.6*e*Math.random()})`:`rgba(0,0,0,${.5*e})`;c2.fillRect(Math.random()*W,y0+y,20+Math.random()*120,2)}}
-    }
-    if(busy)for(let q=0;q<260;q++){const g=Math.random()*210|0;c2.fillStyle=`rgb(${g},${g},${g})`;c2.fillRect(Math.random()*W,Math.random()*H,10+Math.random()*50,2)}
-  };
+  const ready=()=>!busy&&(ph()?im.complete:v.readyState>=2&&!v.seeking);
   const loop2=t=>{
-    if(!$('tv').classList.contains('open'))return;requestAnimationFrame(loop2);
-    const dt=Math.min(.1,(t-pl)/1000);pl=t;
+    if(!$('tv').classList.contains('open'))return;
+    if(t-pl<(wind?30:on||busy?36:90))return requestAnimationFrame(loop2);requestAnimationFrame(loop2);
+    const dt=Math.min(.12,(t-pl)/1000),now=performance.now();pl=t;
     if(wind){
       const far=wind.target===null?1e9:Math.abs(wind.target-w),top=wind.target===null?Math.min(26,6+total/20):Math.min(60,6+total/12,3+far*.9);
       wind.sp=Math.min(top,wind.sp+dt*(5+wind.sp*.7));
       w=Math.max(0,Math.min(total,w+wind.dir*wind.sp*dt));phase+=wind.dir*dt*(.25+wind.sp*.018);
       const hit=wind.target!==null&&(wind.dir>0?w>=wind.target:w<=wind.target);
       if(hit)w=wind.target;
-      const n=at(w);
-      if(n!==i&&!busy)load(n,w-off[n]);
-      else if(n===i&&!busy){if(ph())pt=w-off[i];else if(!v.seeking&&t-lastSeek>60){lastSeek=t;const q=w-off[i];try{v.fastSeek&&wind.sp>10?v.fastSeek(q):v.currentTime=q}catch{}}}
-      fx.hidden=false;draw(wind.sp,wind.dir);show((wind.dir>0?'FF ':'REW ')+'x'+Math.round(wind.sp),0);
+      fx.hidden=false;const n=at(w),seam=n&&Math.abs(w-off[n])<wind.sp*.03;seam?blank():draw(wind.sp,wind.dir,w);show((wind.dir>0?'FF ':'REW ')+'x'+Math.round(wind.sp),0);
       /* дрожь катушек: чем быстрее крутится, тем чаще щелчки */
-      if(t-tickT>Math.max(42,120-wind.sp*4)){tickT=t;if(tg?.HapticFeedback)try{tg.HapticFeedback.selectionChanged()}catch{}else navigator.vibrate?.(7)}
+      if(t-tickT>Math.max(LITE?70:42,120-wind.sp*4)){tickT=t;if(tg?.HapticFeedback)try{tg.HapticFeedback.selectionChanged()}catch{}else navigator.vibrate?.(7)}
       if(hit||w<=0&&wind.dir<0||w>=total&&wind.dir>0)stop();
     }else{
       if(on&&ph()&&!busy){pt+=dt;if(pt>=list[i].sec)next()}
-      if(performance.now()<settle||busy){fx.hidden=false;draw(4,1)}else fx.hidden=true;
-      if(osdT&&performance.now()>osdT){$('vo').textContent='';osdT=0}
+      if(settle&&(ready()||now>settle)&&now>settle-3800)settle=0;
+      if(settle){fx.hidden=false;draw(4,1,w)}
+      else if(dark&&(!ready()||now<dark)){fx.hidden=false;blank()}
+      else{dark=0;fx.hidden=true}
+      if(osdT&&now>osdT){$('vo').textContent='';osdT=0}
     }
     const p=pos();$('pos').textContent=hms(p);if(!drag)seek.value=p/total*1000;
     ang+=dt*(wind?wind.dir*(160+wind.sp*70):on?70:0);const q=total?p/total:0;
@@ -744,27 +1013,27 @@ const tv=(()=>{
     b.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();wind?.dir===d?stop():start(d)}};b.oncontextmenu=e=>e.preventDefault()}
   const aim=()=>{const g=seek.value/1000*total;if(Math.abs(g-pos())<.15)return;start(g>pos()?1:-1,g)};
   seek.oninput=()=>{drag=true;aim()};seek.onchange=()=>{aim();drag=false};
-  $('tvx').onclick=()=>{on=false;wind=null;turnN++;busy=false;v.pause();if(u)URL.revokeObjectURL(u);u='';v.removeAttribute('src');v.load();$('tv').classList.remove('open')};
+  $('tvx').onclick=()=>{on=false;wind=null;turnN++;sess++;busy=false;settle=dark=0;ahead=null;v.pause();if(u)URL.revokeObjectURL(u);u='';v.removeAttribute('src');v.load();for(const o of reel.values())for(const b of o.bm.values())b?.close?.();reel.clear();$('tv').classList.remove('open');if(src.kind==='cam')feed.play().catch(()=>{})};
   return{pause(){if($('tv').classList.contains('open')&&(on||wind)){if(wind)stop();on=false;v.pause();icon()}},open(t){
     list=of(t);if(!list.length)return;name=t.title;total=0;off=list.map(c=>{const o=total;total+=c.sec;return o});
-    $('vt').textContent=name;const tall=t.fmt==='3:4';$('tube').style.aspectRatio=tall?'3/4':'4/3';fx.width=tall?360:480;fx.height=tall?480:360;c2.fillRect(0,0,480,480);
-    $('tv').classList.add('open');on=true;wind=null;fin=false;icon();show('PLAY');
+    $('vt').textContent=name;const tall=t.fmt==='3:4';$('tube').style.aspectRatio=tall?'3/4':'4/3';pc.width=fx.width=tall?360:480;pc.height=fx.height=tall?480:360;pc.ok=false;blank();fx.hidden=false;
+    feed.pause();$('tv').classList.add('open');on=true;wind=null;fin=false;settle=0;icon();show('PLAY');
     /* айфону нужно касание, чтобы потом играть самому: будим плеер прямо здесь */
-    v.play().catch(()=>{});load(0).then(()=>{if(on&&!wind&&!ph()&&v.paused)run()});pl=performance.now();requestAnimationFrame(loop2)}};
+    v.play().catch(()=>{});load(0).then(()=>{if(on&&!wind&&!ph()&&v.paused)run()});gather(++sess);pl=performance.now();requestAnimationFrame(loop2)}};
 })();
 
 /* ---------- свернули: камера и микрофон выключаются совсем, вернулись: включаются сами ---------- */
 let asleep=false,back=false;
 const sleep=()=>{
   if(asleep)return;asleep=true;const mrLast=!!mr;recStop();tv.pause();
-  if(src.kind==='cam'||busy){back=true;src={kind:'demo'}}
-  stopCam();micS?.getTracks().forEach(t=>t.stop());micS=null;micN?.disconnect();micN=null;feed.srcObject=null;
-  lampOn=false;$('lamp').classList.remove('on');zHold=0;const old=ac;ac=null;A=null;setTimeout(()=>old?.close().catch(()=>{}),mrLast?400:0);
+  if(src.kind==='cam'||busy){back=true;setSrc({kind:'demo'})}
+  stopCam();stopMic();feed.srcObject=null;ck?.close().catch(()=>{});ck=null;
+  lampOn=false;lampUI();zHold=0;const old=ac;ac=null;A=null;setTimeout(()=>old?.close().catch(()=>{}),mrLast?400:0);
 };
 const awake=async()=>{
   if(document.hidden||!asleep)return;asleep=false;
-  if(document.body.classList.contains('shop')&&state==='wait'&&S.month!==month())shop();
-  if(back){back=false;while(busy)await new Promise(r=>setTimeout(r,80));if(!asleep)await startCam();if(document.body.classList.contains('shop')&&!asleep)$('out').hidden=!(src.kind==='cam'&&cur())}
+  if(document.body.classList.contains('shop')&&state==='wait'&&gifted()!==month())shop();
+  if(back){back=false;while(busy)await new Promise(r=>setTimeout(r,80));if(!asleep)await startCam();if(document.body.classList.contains('shop')&&!asleep)$('out').hidden=!(src.kind==='cam'&&item())}
 };
 document.addEventListener('visibilitychange',()=>document.hidden?sleep():awake());
 addEventListener('pagehide',sleep);addEventListener('pageshow',awake);
@@ -785,7 +1054,7 @@ if(/tgWebApp/.test(location.hash)){
     if(has('8.0')){
       go(()=>{tg.onEvent('deactivated',sleep);tg.onEvent('activated',awake)}); /* свёрнуто внутри самого Телеграма */
       if(/ios|android/.test(tg.platform))go(()=>tg.requestFullscreen());
-      $('home').hidden=false;$('home').onclick=()=>go(()=>tg.addToHomeScreen());
+      $('home').hidden=LITE;if(LITE){$('chrome').hidden=false;$('chrome').firstChild.onclick=toChrome;if(state==='start')menu()}$('home').onclick=()=>go(()=>tg.addToHomeScreen());
     }
   };
   document.head.append(j);
@@ -798,9 +1067,10 @@ if(!gl)say('Видеоускорение выключено, эффект плё
 else{initGL();size(S.fmt);requestAnimationFrame(loop)}
 (async()=>{
   const[a,b,c]=await Promise.all([io('tapes',s=>s.getAll(),'readonly'),io('clips',s=>s.getAll(),'readonly'),io('parts',s=>s.getAllKeys(),'readonly')]);
-  tapes=Array.isArray(a)?a:[];clips=Array.isArray(b)?b:[];dropDigi();
+  const allT=Array.isArray(a)?a:[],allC=Array.isArray(b)?b:[];dropDigi();
+  tapes=allT.filter(t=>t.kind!=='film');films=allT.filter(t=>t.kind==='film');clips=allC.filter(c=>c.kind!=='shot');shots=allC.filter(c=>c.kind==='shot');
   /* сцена, которую оборвало посреди записи: куски есть, а записи о ней нет */
-  const have=new Set(clips.map(x=>String(x.id))),lost={};(Array.isArray(c)?c:[]).forEach(k=>{const[id,i]=[k.slice(0,k.lastIndexOf('-')),+k.slice(k.lastIndexOf('-')+1)];if(id!=='dig'&&!id.startsWith('dig-')&&!have.has(id))(lost[id]??=[]).push(i)});
+  const have=new Set(allC.map(x=>String(x.id))),lost={};(Array.isArray(c)?c:[]).forEach(k=>{const[id,i]=[k.slice(0,k.lastIndexOf('-')),+k.slice(k.lastIndexOf('-')+1)];if(i===i&&id!=='dig'&&!id.startsWith('dig-')&&!have.has(id))(lost[id]??=[]).push(i)});
   for(const id in lost){
     const n=Math.max(...lost[id])+1,p=await io('parts',s=>s.get(partId(id,n-1)),'readonly'),m=p?.clip,t=m&&tapes.find(x=>x.id===m.tape);if(!t||lost[id].length!==n){if(!m)await io('parts',s=>s.delete(range(id)));continue}
     const k={...m,n};
@@ -812,7 +1082,9 @@ else{initGL();size(S.fmt);requestAnimationFrame(loop)}
   if(old.length){const t={id:'old',look:TAPES[S.tape]?S.tape:'home',title:'Первые записи',fmt:'4:3',born:Math.floor(Math.min(...old.map(x=>x.id))),used:LEN,done:Date.now(),cover:null};if(!tapes.some(x=>x.id==='old')){tapes.push(t);await saveTape(t)}for(const x of old){x.tape='old';x.at=Math.floor(x.id);x.sec=x.sec||SHOT}}
   for(const t of tapes)await picOf(t);
   const full=cur();if(full&&LEN-full.used<1){full.done=Date.now();S.cur='';keep();await saveTape(full)}
-  await Art.fonts();shop();
+  for(const f of films)f.used=Math.max(f.used,shotsOf(f).length);
+  const fullF=film();if(fullF&&fullF.used>=fullF.size){fullF.done=Date.now();S.film='';keep();await saveTape(fullF)}
+  await Art.fonts();setKind(S.kind==='photo'?'photo':'video');menu();
   /* старые сцены лежат файлами: перекладываем в байты, пока читаются */
   for(const x of clips)if(x.blob&&!x.n)try{const b=new Blob([await x.blob.arrayBuffer()],{type:x.blob.type});if(!b.size)continue;const n=await toParts(x,b);if(n){x.type=b.type||'video/mp4';x.n=n;const{blob,...o}=x;if(await putClip(o))delete x.blob;else x.n=0}}catch{}
 })();

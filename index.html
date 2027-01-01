@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>MeetoCam</title>
-<meta name="claude:search" content="MeetoCam: камера, которая снимает видео как на старую видеокассету VHS. Раз в месяц персонаж Мито дарит одну плёнку на 30 минут, сцены пишутся на неё подряд. Отснятая кассета встаёт на полку, её можно покрутить в 3D, посмотреть на телевизоре и оцифровать в видеофайл. Ретро-камера, VHS-камкордер, винтажный видеофильтр.">
+<meta name="claude:search" content="MeetoCam: камера, которая снимает видео как на старую видеокассету VHS и фото как на плёнку 35 мм. Раз в месяц персонаж Мито дарит одну кассету на 30 минут и одну фотоплёнку на 36 кадров. Отснятая кассета встаёт на полку, её можно покрутить в 3D, посмотреть на телевизоре и оцифровать. Фотографии видно только после проявки: зерно, засветы, ISO, чёрно-белая плёнка. Ретро-камера, VHS-камкордер, плёночный фотоаппарат.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,7 +40,22 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #finder{position:relative;width:100%;aspect-ratio:var(--ar);max-height:calc(100dvh - 388px - var(--top) - var(--bot));background:#000;border-radius:5px;overflow:hidden;box-shadow:0 0 0 1px #000,0 1px 0 1px #ffffff1f;touch-action:none}
 #screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 #finder::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,#ffffff1c,#ffffff08 24%,transparent 24.3%);box-shadow:inset 0 0 16px #0009;border-radius:5px}
-#feed{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#eyebox{position:absolute;inset:0;container-type:size;pointer-events:none}
+#eye{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;overflow:hidden}
+#feed{position:absolute;left:50%;top:50%;width:100%;height:100%;object-fit:cover;transform:translate(-50%,-50%)}
+/* фотоаппарат: обычный стеклянный видоискатель с рамкой, без эффектов плёнки */
+.photo{--er:.6667}
+.photo:not(.shop){--ar:2/3}
+.photo.cam #screen{visibility:hidden}
+.photo.cam #eye{left:50%;top:50%;width:min(100cqw,calc(100cqh*var(--er)));height:min(100cqh,calc(100cqw/var(--er)));transform:translate(-50%,-50%);opacity:1;border-radius:12px;background:#000}
+.photo.cam #eye::before{content:"";position:absolute;inset:0;z-index:1;border-radius:12px;box-shadow:inset 0 0 34px 6px #000c;background:radial-gradient(circle at 50% 50%,#ffe48a38 0 21px,#ffe48a00 22px),linear-gradient(#a8c8b81a,#a8c8b81a)}
+.photo.cam #eye::after{content:"";position:absolute;inset:5.5% 7%;z-index:1;border:2px solid #fffbe6b8;border-radius:10px;box-shadow:0 0 3px #0008}
+.photo.shop.cam #eye{opacity:1}
+.photo:not(.cam):not(.shop) #screen{visibility:hidden}
+#pop{position:fixed;inset:0;z-index:20;background:#fff;opacity:0;pointer-events:none}
+#pop.pre{opacity:1}
+#pop.go{animation:pop1 .5s ease-out}
+@keyframes pop1{0%,16%{opacity:1}100%{opacity:0}}
 .osd{position:absolute;font:24px/1 var(--osd);color:#fff;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000,0 0 5px #0008;pointer-events:none;font-variant-numeric:tabular-nums}
 #tl{left:14px;top:12px;display:flex;gap:7px;align-items:center}
 #tl i{width:12px;height:12px;border-radius:50%;background:#ff3a28;animation:blink 1s steps(2,jump-none) infinite}
@@ -65,14 +80,14 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 <section id="lid">
 <main id="finder">
   <canvas id="screen" aria-label="Видоискатель"></canvas>
-  <video id="feed" playsinline muted autoplay></video>
+  <div id="eyebox"><div id="eye"><video id="feed" playsinline muted autoplay></video></div></div>
   <div class="osd" id="tl" hidden><i></i>REC <span id="clock">0:00</span></div>
   <div class="osd" id="tr">SP</div>
   <div class="osd" id="zb" aria-hidden="true">W<div><i id="zf"></i></div>T <span id="zx"></span></div>
   <div id="gate"><button id="on">Включить камеру</button></div>
   <div id="msg" role="status" hidden></div>
 </main>
-<div id="brand"><b>MeetoCam</b><u></u><span>PAL 25 к/с</span><i id="tally"></i></div>
+<div id="brand"><b>MeetoCam</b><u></u><span id="sys">PAL 25 к/с</span><i id="tally"></i></div>
 </section>
 
 <style>
@@ -91,6 +106,13 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 .hub{transform-origin:50px 50px;animation:spin 2.6s linear infinite paused}
 .rec .hub{animation-play-state:running}
 @keyframes spin{to{transform:rotate(-360deg)}}
+#win .pw{display:none}
+.photo #win>*{display:none}.photo #win .pw{display:block;width:100%;height:42px;flex:none}
+.photo .pw .roll{animation:roll .8s cubic-bezier(.4,0,.3,1) paused}
+.photo.wind .pw .roll{animation-play-state:running}
+@keyframes roll{to{transform:translateX(-90px)}}
+.photo #count{display:flex;align-items:baseline;gap:6px;font:700 17px/1 "Sofia Sans Condensed",sans-serif;white-space:nowrap}.photo #count b{flex:none;font:400 38px/.8 VT323,monospace}
+.pi{display:none}.photo .vi{display:none}.photo .pi{display:block}
 #lcd{flex:none;width:104px;border-radius:5px;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(165deg,#b4bda2,#98a488);color:#1f271a;font:27px/1 VT323,monospace;box-shadow:0 0 0 2px #161617,0 1px 0 3px #ffffff24,inset 0 3px 7px #0007;font-variant-numeric:tabular-nums}
 #lcd div{display:flex;justify-content:space-between;align-items:center;font-size:23px}
 </style>
@@ -99,7 +121,7 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
     <div id="hatch">
       <div id="label"><input id="title" maxlength="28" aria-label="Подпись на кассете" autocomplete="off" spellcheck="false"></div>
       <div id="win" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><circle id="ra" cx="50" cy="50" r="46" fill="#4a3429"/><g class="hub"><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg><span></span><svg viewBox="0 0 100 100"><circle id="rb" cx="50" cy="50" r="24" fill="#4a3429"/><g class="hub"><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg>
+        <svg class="pw" viewBox="0 0 220 42" preserveAspectRatio="xMidYMid slice"><defs><pattern id="pf" width="11.25" height="42" patternUnits="userSpaceOnUse"><rect width="11.25" height="42" fill="#5a3424"/><rect x="2.5" y="3" width="6" height="6" rx="1.2" fill="#0b0b0c"/><rect x="2.5" y="33" width="6" height="6" rx="1.2" fill="#0b0b0c"/></pattern><pattern id="pk" width="45" height="42" patternUnits="userSpaceOnUse"><rect x="2" y="12" width="41" height="18" rx="1.5" fill="#7d4c34"/></pattern></defs><g class="roll"><rect width="330" height="42" fill="url(#pf)"/><rect width="330" height="42" fill="url(#pk)"/></g><rect x="172" width="48" height="42" fill="#1b1b1e"/><rect x="176" width="40" height="42" fill="#cfcfcc"/><rect x="176" y="6" width="40" height="30" style="fill:var(--s2)"/><rect x="176" y="6" width="40" height="8" style="fill:var(--s1)"/><rect x="176" width="7" height="42" fill="#0005"/><rect x="209" width="7" height="42" fill="#0006"/></svg><svg viewBox="0 0 100 100"><circle id="ra" cx="50" cy="50" r="46" fill="#4a3429"/><g class="hub"><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg><span></span><svg viewBox="0 0 100 100"><circle id="rb" cx="50" cy="50" r="24" fill="#4a3429"/><g class="hub"><circle cx="50" cy="50" r="17" fill="#f2ecdc"/><path d="M50 33v9M50 58v9M33 50h9M58 50h9" stroke="#19181b" stroke-width="5"/></g></svg>
       </div>
     </div>
     <div id="lcd"><span id="count">0:00:00</span><div><span id="lm">SP</span><span id="num">0</span></div></div>
@@ -122,6 +144,9 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #rec i{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 38% 28%,#ff8f7f,#e5402f 42%,#a51f12 88%);box-shadow:0 0 0 2.5px #2a0906,inset 0 3px 3px #ffffff66,inset 0 -6px 9px #5c0c0599;transition:transform .07s}
 #rec i::after{content:"";width:17px;height:17px;border-radius:50%;background:#fff;opacity:.93;transition:border-radius .15s}
 #rec:active i{transform:scale(.94)}
+.photo #rec i{background:radial-gradient(circle at 38% 26%,#fff,#dcdad4 46%,#8f8d88 92%);box-shadow:0 0 0 2.5px #1b1b1d,inset 0 3px 3px #fff,inset 0 -7px 10px #0005}
+.photo #rec i::after{width:44px;height:44px;background:none;border:2px solid #0002;opacity:1}
+.photo.wind #rec{filter:brightness(.72)}
 .rec #rec i{transform:scale(.96);box-shadow:0 0 0 2.5px #2a0906,inset 0 4px 9px #5c0c05,0 0 22px 2px #ff4a35a6}
 .rec #rec i::after{border-radius:3px}
 #flip{justify-self:center;text-align:center;font-size:15px;line-height:1.2}
@@ -142,9 +167,9 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 @media (max-width:350px){#lcd{width:92px;font-size:24px}.key,.print,#flip{font-size:14px}}
 </style>
   <div id="keys">
-    <button class="key" id="shelf">Смотреть<i><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></i></button>
-    <button class="key" id="reel">Кассета<i><svg viewBox="0 0 24 24"><rect x="2.500" y="5.500" width="19" height="13" rx="2"/><circle cx="8.300" cy="12" r="2"/><circle cx="15.700" cy="12" r="2"/></svg></i></button>
-    <button class="key" id="lamp" aria-pressed="false" hidden>Свет<i><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0v0h-7z"/></svg></i></button>
+    <button class="key" id="shelf"><span>Смотреть</span><i><svg class="vi" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><svg class="pi" viewBox="0 0 24 24"><path d="M3 20h18M5 20V5h4v15M9 20V7h4v13M14.500 8.200l3.700-1 3.300 12.300"/></svg></i></button>
+    <button class="key" id="reel"><span>Кассета</span><i><svg class="pi" viewBox="0 0 24 24"><path d="M4 6h8v13H4zM6 6V3.500h4V6M12 8h8v9h-8M14.500 8v2M17.500 8v2M14.500 15v2M17.500 15v2"/></svg><svg class="vi" viewBox="0 0 24 24"><rect x="2.500" y="5.500" width="19" height="13" rx="2"/><circle cx="8.300" cy="12" r="2"/><circle cx="15.700" cy="12" r="2"/></svg></i></button>
+    <button class="key" id="lamp" aria-pressed="false" hidden><span>Свет</span><i><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0v0h-7z"/></svg></i></button>
     <button class="key" id="set">Меню<i><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></i></button>
   </div>
   <div id="grip">
@@ -176,6 +201,20 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 .boxy canvas{width:100%;height:100%;display:block;border-radius:2px}
 .boxy[aria-pressed=true]{transform:translateY(-2px) scale(1.04)}
 .boxy[aria-pressed=true] canvas{box-shadow:0 0 0 2px #ffc632,0 0 0 6px #0d55e0}
+/* главный экран: что снимаем */
+#start{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 14px 2px}
+#mid:has(+#buy[hidden]) #start{padding-bottom:18px}
+#start button{position:relative;display:flex;flex-direction:column;justify-content:flex-end;border-radius:14px;background:#fff;box-shadow:0 5px 0 #b97a0c;padding:8px 10px 9px;text-align:left;overflow:hidden;line-height:1.1}
+#start button:active{transform:translateY(4px);box-shadow:0 1px 0 #b97a0c}
+#start .art{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-end;margin:0 0 6px}
+#start canvas{max-width:100%;max-height:100%;width:auto;height:auto;min-height:0;object-fit:contain;filter:drop-shadow(3px 2px 0 #0003);border-radius:2px}
+#start b{font-weight:800;font-size:24px}
+#start em{font-style:normal;font-size:16px}
+@container (max-height:165px){#start button{flex-flow:row wrap;align-content:center;align-items:flex-end;column-gap:10px;padding:8px 10px}#start .art{flex:0 0 38%;height:min(100cqh - 34px,118px);margin:0;align-items:center}#start b{flex:1;align-self:center;font-size:22px;padding-bottom:20px}#start em{position:absolute;left:calc(38% + 22px);right:8px;top:50%;margin-top:4px;font-size:15px;line-height:1.1}#start b{align-self:center}}
+.boxy.can{aspect-ratio:600/760}.boxy.can canvas{border-radius:0}
+.boxy.can[aria-pressed=true] canvas{box-shadow:none;filter:drop-shadow(0 0 0 #0d55e0) drop-shadow(3px 0 0 #0d55e0) drop-shadow(-3px 0 0 #0d55e0) drop-shadow(0 3px 0 #0d55e0) drop-shadow(0 -3px 0 #0d55e0)}
+#now canvas.can{aspect-ratio:600/760}
+.photo #fmt{display:none}
 /* подпись */
 #sign{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:4px 14px}
 #sign label{display:block;background:#17161a;border-radius:9px;padding:9px;box-shadow:0 4px 0 #0005}
@@ -213,6 +252,7 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
   <button class="x" id="out" aria-label="Вернуться к съёмке" hidden>×</button>
   <div id="meeto"><img id="mi" src="mito/hi.webp" alt="Мито" width="96" height="96"><div id="bub" role="status"><b id="mh"></b><span id="mt"></span></div></div>
   <div id="mid">
+    <div id="start" hidden></div>
     <div id="racks"></div>
     <div id="sign" hidden><label><span><input id="name" maxlength="28" aria-label="Имя кассеты" autocomplete="off" spellcheck="false" enterkeyhint="done"></span></label><div class="seg" id="fmt"><button data-v="4:3">Лёжа, 4:3</button><button data-v="3:4">Стоя, 3:4</button></div></div>
     <div id="now" hidden></div>
@@ -237,6 +277,58 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #rows button:last-of-type:not(:first-of-type) canvas{transform:rotate(3.5deg);transform-origin:0 100%;margin-left:5px}
 #rows img{height:118px;margin:calc(var(--h) - 98px) 0 30px auto;filter:drop-shadow(3px 0 0 #0003)}
 #rows p{width:min(100%,330px);margin:60px 0 0;font-size:19px;line-height:1.35;height:calc(var(--h) - 12px)}
+#rows button.can canvas{height:138px;aspect-ratio:600/760;margin-top:calc(var(--h) - 138px);border-radius:0;transform:none!important}
+/* проявочная */
+.lab{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;padding:var(--top) var(--rgt) var(--bot) var(--lft)}
+.lab.open{display:flex}
+.lab>header{display:flex;align-items:center;gap:10px;padding:6px 8px 0 18px;flex:none}
+.lab h2{margin:0;font:600 34px/1.05 Caveat,cursive;overflow-wrap:anywhere}
+.lab .x{margin-left:auto}
+.lab .acts{max-width:560px;width:100%;margin:0 auto;padding:10px 14px 16px}
+#dark{background:radial-gradient(circle at 50% 22%,#a3180d,#4a0803 52%,#1a0201);color:#ffc9bd}
+#rope{height:118px;flex:none;position:relative;display:flex;justify-content:center;gap:12px;overflow:hidden;padding-top:16px}
+#rope::before{content:"";position:absolute;left:0;right:0;top:20px;height:2px;background:#2a0502}
+#rope span{position:relative;flex:none;height:92px;padding:5px 5px 12px;background:#ffb9a8;box-shadow:0 5px 9px #0008;transform-origin:50% 0;animation:hang .7s ease-out}
+#rope span::before{content:"";position:absolute;left:50%;top:-7px;width:7px;height:17px;margin-left:-3px;border-radius:2px;background:#d98a52;box-shadow:0 1px 2px #0009}
+#rope img{display:block;height:75px;width:auto;mix-blend-mode:multiply;filter:grayscale(1) contrast(1.1)}
+@keyframes hang{0%{transform:translateY(60px) rotate(8deg);opacity:0}60%{transform:rotate(-4deg)}100%{transform:none}}
+#tray{flex:1;min-height:0;display:grid;place-items:center;container-type:size;padding:0 20px}
+#bath{position:relative;width:min(92cqw,120cqh,420px);aspect-ratio:1.28;border-radius:18px;background:linear-gradient(160deg,#6d130b,#3c0703);box-shadow:inset 0 0 0 9px #8f2216,inset 0 0 0 11px #2c0502,inset 0 10px 30px 10px #0009,0 14px 26px #000a;display:grid;grid-template:100%/100%;place-items:center;overflow:hidden}
+#bath::after{content:"";position:absolute;inset:11px;border-radius:9px;background:linear-gradient(115deg,#ff8b6a00 32%,#ffb39a3d 42%,#ff8b6a00 52%);background-size:260% 100%;animation:wave 3.4s ease-in-out infinite alternate;pointer-events:none}
+@keyframes wave{from{background-position:90% 0}to{background-position:10% 0}}
+#bath canvas.can{height:78%;filter:drop-shadow(0 6px 8px #0009) brightness(.82) sepia(.5) hue-rotate(-28deg) saturate(1.5)}
+#bath .paper{position:relative;height:76%;background:#ffc2b0;padding:3.2% 3.2% 3.2%;box-shadow:0 5px 12px #0009;animation:sway 2.2s ease-in-out infinite alternate}
+#bath .paper.wide{height:auto;width:74%}
+#bath .paper img{display:block;height:100%;width:auto;mix-blend-mode:multiply;filter:grayscale(1) contrast(1.15);animation:come .62s ease-in both}
+#bath .paper.wide img{width:100%;height:auto}
+@keyframes come{from{opacity:0}to{opacity:1}}
+@keyframes sway{from{transform:translate(-4px,2px) rotate(-1.4deg)}to{transform:translate(4px,-2px) rotate(1.2deg)}}
+#dinfo{text-align:center;font-size:18px;line-height:1.3;padding:8px 22px 0;min-height:56px;flex:none;color:#ffd9d0}
+#dbar{height:12px;margin:8px auto 26px;width:calc(100% - 44px);border-radius:6px;background:#0006;overflow:hidden;flex:none;max-width:520px}
+#dbar i{display:block;height:100%;width:0;background:#ff6a4d;border-radius:6px;transition:width .3s}
+#dark .acts button{background:#ff6a4d;color:#2a0502;box-shadow:0 4px 0 #7a1409}
+#dark .acts button.alt{background:#ffffff26;color:#ffe2da;box-shadow:none}
+/* альбом */
+#album{background:#2b2723;color:#f2ecdc}
+#album header span{font-size:16px;opacity:.85;white-space:nowrap}
+#prints{flex:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:16px 14px;padding:16px 12px 24px}
+#prints button{height:158px;background:#fbf8f0;padding:6px 6px 20px;box-shadow:0 5px 10px #0009;border-radius:1px;transform:rotate(var(--a))}
+#prints button:active{transform:rotate(var(--a)) scale(.97)}
+#prints img{display:block;height:100%;width:auto}
+#prints p{font-size:18px;padding:30px 20px;text-align:center}
+#album .acts button{background:#ffc632;color:#17171c;box-shadow:0 4px 0 #0007}
+#album .acts button.alt,#big .acts button{background:#ffffff1f;color:#fff;box-shadow:none}
+#album .acts button.bad{background:#e5402f;color:#fff}
+#ainfo{text-align:center;padding:0 18px;font-size:16px;line-height:1.3;flex:none}
+#ainfo:empty{display:none}
+/* снимок крупно */
+#big{z-index:7;background:#0c0b0a;color:#fff}
+#big h2{font:700 20px/1.2 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#stage{flex:1;min-height:0;position:relative;touch-action:pan-y;overflow:hidden}
+#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px;transition:transform .2s,opacity .2s}
+#binfo{text-align:center;font-size:16px;line-height:1.3;padding:4px 18px 0;min-height:25px;flex:none}
+#big .acts button.main{background:#ffc632;color:#17171c}
+@media (orientation:landscape){#rows button.can canvas{height:104px;margin-top:calc(var(--h) - 104px)}#rope{display:none}.photo{--er:1.5}.photo:not(.shop){--ar:3/2}}
 /* коробка в руках */
 #case{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;background:radial-gradient(circle at 50% 36%,#5b3a22,#22120a 72%);color:#fff;padding:var(--top) var(--rgt) var(--bot) var(--lft)}
 #case.open{display:flex}
@@ -271,7 +363,7 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #tv.open{display:flex}
 #set2{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;background:linear-gradient(170deg,#8a5a34,#5b3319 70%);border-radius:18px;padding:12px;box-shadow:inset 0 2px 1px #ffffff40,inset 0 -5px 9px #0007,0 12px 24px #000}
 #tube{position:relative;background:#000;border-radius:22px;overflow:hidden;aspect-ratio:4/3;max-height:calc(100dvh - 346px - var(--top) - var(--bot));width:100%;box-shadow:0 0 0 7px #15120f,0 0 0 8px #3a2c20}
-#fx{position:absolute;inset:0;width:100%;height:100%}#vo{left:20px;top:16px;font-size:27px}
+#fx{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#060607}#vo{left:20px;top:16px;font-size:27px}
 #reels{display:flex;justify-content:center;align-items:center;height:46px;margin:10px 0 0;background:#08080a;border-radius:6px;overflow:hidden;box-shadow:inset 0 3px 8px #000,0 1px 0 #ffffff24}#vcr #reels svg{width:92px;height:92px;flex:none}#reels span{width:70px;height:100%;background:#211f23;border-inline:3px solid #000}
 #vcr .acts button.on{background:linear-gradient(#0c5a44,#0a3f31);box-shadow:0 0 0 1.5px #121213,inset 0 2px 4px #0008;transform:translateY(3px)}
 #vcr .acts button{touch-action:none}
@@ -295,6 +387,23 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
   <div id="grid"></div></div>
   <input type="file" id="cover" accept="image/*" hidden>
 </section>
+<section id="dark" class="lab" aria-label="Проявочная">
+  <header><h2 id="dt"></h2><button class="x" id="darkx" aria-label="Выйти из проявочной">×</button></header>
+  <div id="rope" aria-hidden="true"></div>
+  <div id="tray"><div id="bath"></div></div>
+  <div id="dinfo" role="status"></div><div id="dbar" hidden><i></i></div>
+  <div class="acts" id="dact"></div>
+</section>
+<section id="album" class="lab" aria-label="Альбом">
+  <header><h2 id="at"></h2><button class="x" id="albumx" aria-label="Закрыть альбом">×</button></header>
+  <div id="prints"></div><div id="ainfo" role="status"></div>
+  <div class="acts" id="aact"></div>
+</section>
+<section id="big" class="lab" aria-label="Снимок">
+  <header><h2 id="bt"></h2><button class="x" id="bigx" aria-label="Назад в альбом">×</button></header>
+  <div id="stage"><img id="bim" alt="Снимок"></div><div id="binfo" role="status"></div>
+  <div class="acts" id="bact"></div>
+</section>
 <section id="tv" aria-label="Телевизор">
   <div id="set2"><div id="tube"><video id="vid" playsinline></video><img id="pic" alt="Фото с кассеты" hidden><canvas id="fx" aria-hidden="true" hidden></canvas><div class="osd" id="vo"></div></div></div>
   <div id="vcr"><header><b id="vt"></b><span id="pos">0:00:00</span><button class="x" id="tvx" aria-label="Выключить">×</button></header>
@@ -317,17 +426,20 @@ dialog h2{margin:0;font-size:26px;font-weight:800;line-height:1.05}
 .seg button+button{border-left:2px solid #fff}
 .seg [aria-pressed=true]{background:#fff;color:var(--menu)}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
+.photo .vo{display:none}
+#chrome small{display:block;margin-top:7px;font-size:15px;line-height:1.3}
 .wide{min-height:50px;border-radius:6px;background:#fff;color:var(--menu);font-weight:700;width:100%;padding:0 14px}
 .line{background:none;color:#fff;border:2px solid #fff}
 </style>
 <dialog id="panel" aria-labelledby="ph">
   <header><h2 id="ph">Меню</h2><button class="x" data-close aria-label="Закрыть">×</button></header>
   <div class="body">
-    <div class="row"><p>Скорость записи</p><div class="seg" id="mode"><button data-v="SP">SP</button><button data-v="LP">LP</button><button data-v="EP">EP</button></div><small id="modeNote"></small></div>
-    <div class="row"><p><label for="wear">Износ кассеты: <span id="wearV"></span></label></p><input type="range" id="wear" min="0" max="100"></div>
-    <div class="row"><p>Дата в кадре</p><div class="seg" id="date"><button data-v="off">Нет</button><button data-v="now">Сегодня</button><button data-v="1996">1996 год</button></div></div>
+    <div class="row vo"><p>Скорость записи</p><div class="seg" id="mode"><button data-v="SP">SP</button><button data-v="LP">LP</button><button data-v="EP">EP</button></div><small id="modeNote"></small></div>
+    <div class="row vo"><p><label for="wear">Износ кассеты: <span id="wearV"></span></label></p><input type="range" id="wear" min="0" max="100"></div>
+    <div class="row"><p>Дата в кадре и на фото</p><div class="seg" id="date"><button data-v="off">Нет</button><button data-v="now">Сегодня</button><button data-v="1996">1996 год</button></div></div>
     <div class="row"><p>Фронтальная камера</p><div class="seg" id="mirror"><button data-v="on">Как в зеркале</button><button data-v="off">Без зеркала</button></div></div>
     <button class="wide line" id="turn">Картинка на боку? Повернуть на 90°</button>
+    <div id="chrome" hidden><button class="wide">Открыть в Chrome</button><small>На Андроиде Телеграм каждый раз спрашивает про камеру и не даёт сохранять файлы. В Chrome хватит одного разрешения. Полка там будет своя, кассеты отсюда не переедут.</small></div>
     <button class="wide line" id="home" hidden>Вынести иконку на экран «Домой»</button>
     <small id="ver" style="text-align:center;opacity:.75;font-size:15px"></small>
   </div>
@@ -335,7 +447,9 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
 
 
 
-<script src="art.js?v=8"></script>
-<script src="app.js?v=11"></script>
+<i id="pop"></i>
+<script src="art.js?v=12"></script>
+<script src="film.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
