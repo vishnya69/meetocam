@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=18;
+const VER=19;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -12,7 +12,7 @@ if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r
 const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
-const MODES={SP:{bw:1,add:0,hz:9500,note:'30 минут на кассету, самая чёткая запись'},LP:{bw:1.45,add:.1,hz:6800,note:'Час на кассету. Мутнее, цвет сильнее плывёт'},EP:{bw:2,add:.24,hz:4600,note:'Полтора часа на кассету. Почти каша, звук глухой'}};
+const MODES={SP:{bw:1,add:0,hz:9500,note:'В кассету влезет 30 минут, самая чёткая запись'},LP:{bw:1.45,add:.1,hz:6800,note:'В кассету влезет час. Мутнее, цвет сильнее плывёт'},EP:{bw:2,add:.24,hz:4600,note:'В кассету влезет полтора часа. Почти каша, звук глухой'}};
 const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',face:'environment'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(!MODES[S.mode])S.mode='SP';
@@ -538,11 +538,13 @@ const menu=()=>{
   const v=cur(),f=film(),soon='Новая 1 '+MONA[nextGift().getMonth()],first=!tapes.length&&!films.length;
   const card=(k,name,art,note)=>{const b=document.createElement('button');b.dataset.k=k;const a=document.createElement('div');a.className='art';a.append(art);const n=document.createElement('b'),e=document.createElement('em');n.textContent=name;e.textContent=note;b.append(a,n,e);b.onclick=()=>{buzz('light');setKind(k);shop()};return b};
   $('start').replaceChildren(
-    card('video','Видео',Art.front(v?v.look:'home',v?{title:v.title,img:v.pic}:{}),v?'Осталось '+ms((LEN-v.used)/RATE[S.mode]):S.month!==month()?'Кассета ждёт тебя':soon),
+    card('video','Видео',Art.front(v?v.look:'home',v?{title:v.title,img:v.pic}:{}),v?roomFor(v):S.month!==month()?'Кассета ждёт тебя':soon),
     card('photo','Фото',Art.can(f?f.look:'sun',f?{title:f.title}:{}),f?'Осталось '+frames(f.size-f.used):S.fmonth!==month()?'Плёнка ждёт тебя':soon));
   mito(first?'hi':'wink',first?'Привет, я Мито!':'Что снимаем?',inTgDroid()?'Видео или фото? А в Chrome камера спросит разрешение всего один раз.':first?'Раз в месяц дарю кассету и фотоплёнку. Что снимаем сегодня?':'Видео на кассету или фото на плёнку?');
   acts(...(tapes.some(t=>t.done)||films.some(t=>t.done)?[['Полка',room,'alt']]:[]),...(inTgDroid()?[['Открыть в Chrome',toChrome,'alt']]:[]));
 };
+/* сколько видео ещё поместится: «осталось 24:10» похоже на обратный отсчёт */
+const roomFor=t=>{const q=Math.max(0,LEN-t.used)/RATE[S.mode];return'Ещё влезет '+(q<60?Math.round(q)+' с':Math.floor(q/60)+' мин')};
 const gifted=()=>isP()?S.fmonth:S.month,setGift=m=>{if(isP())S.fmonth=m;else S.month=m;keep()};
 const shop=()=>{
   if(mr)return say('Сначала останови запись.',2500);if(snapping)return;
@@ -555,9 +557,9 @@ const shop=()=>{
 const gift=()=>{
   pick='';view('racks');racks();acts(['Назад',menu,'alt'],['Выбери плёнку']);
   const m=MON[new Date().getMonth()];
-  if(isP())mito('hi',films.length?m+' пришёл!':'Фотоплёнка в подарок',`${Film.SIZE} кадров на весь месяц. Что вышло, узнаешь только после проявки.`);
-  else if(tapes.length)mito('hi',m+' пришёл!','Держи плёнку на весь месяц. Всего 30 минут, так что береги кадры.');
-  else mito('hi','Кассета в подарок','30 минут на весь месяц. Мало? Зато каждый кадр дорог.');
+  if(isP())mito('hi',films.length?m+' пришёл!':'Фотоплёнка в подарок',`На ней ${Film.SIZE} кадров. Снимай, когда захочется, а что вышло, увидишь после проявки.`);
+  else if(tapes.length)mito('hi',m+' пришёл!','Держи новую кассету. В неё влезет 30 минут видео, снимай понемногу в любой день.');
+  else mito('hi','Кассета в подарок','В неё влезет 30 минут видео. Снимай понемногу, в любой день.');
 };
 const naming=()=>{
   view('sign');const d=new Date();$('name').value=MON[d.getMonth()]+' '+d.getFullYear();
@@ -584,12 +586,12 @@ const leave=async()=>{
 const loaded=t=>{
   insert(t);view('now');const ph=isP(),n=ph?t.used:of(t).length,all=ph?t.size:LEN;
   const d=document.createElement('div');d.innerHTML='<strong></strong><em></em><u><i></i></u><span></span>';
-  d.querySelector('strong').textContent=t.title;d.querySelector('em').textContent=ph?'Осталось '+frames(t.size-t.used):'Осталось '+ms((LEN-t.used)/RATE[S.mode]);d.querySelector('i').style.width=Math.max(2,t.used/all*100)+'%';
+  d.querySelector('strong').textContent=t.title;d.querySelector('em').textContent=ph?'Осталось '+frames(t.size-t.used):roomFor(t);d.querySelector('i').style.width=Math.max(2,t.used/all*100)+'%';
   d.querySelector('span').textContent=ph?`«${stock(t.look).name}», ISO ${stock(t.look).iso}`:`${n?word(n,'сцена','сцены','сцен')+' на ленте':'Лента чистая'}. Режим ${S.mode}.`;
   const a=ph?Art.can(t.look,{title:t.title}):Art.front(t.look,{title:t.title,img:t.pic});if(ph)a.className='can';$('now').replaceChildren(a,d);
   const on=src.kind==='cam';
   if(ph)mito(on?'wink':'hi',on?'Плёнка на месте':'С возвращением!',n?'Подглядеть нельзя. Снимки увидишь, когда проявим.':'Целься не спеша: кадров мало, а переснять нельзя.');
-  else mito(on?'wink':'hi',on?'Кассета на месте':'С возвращением!',n?'Пишем дальше, сцена за сценой. Переснять нельзя, и в этом вся прелесть.':'30 минут на целый месяц. Снимай то, к чему захочешь вернуться.');
+  else mito(on?'wink':'hi',on?'Кассета на месте':'С возвращением!',n?'Пишем дальше, сцена за сценой. Переснять нельзя, и в этом вся прелесть.':'В кассету влезет 30 минут видео. Снимай понемногу, в любой день.');
   acts(['Назад',menu,'alt'],[n?'Вытащить':'Другую',()=>n?eject(t):undo(t),'alt'],['Снимать',leave]);
 };
 const undo=async t=>{if(isP()){films=films.filter(x=>x!==t);S.film=''}else{tapes=tapes.filter(x=>x!==t);S.cur=''}io('tapes',s=>s.delete(t.id));setGift('');shop()};
