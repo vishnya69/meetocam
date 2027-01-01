@@ -3,7 +3,7 @@ const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
 const MODES={SP:{bw:1,add:0,hz:9500,note:'30 минут на кассету, самая чёткая запись'},LP:{bw:1.45,add:.1,hz:6800,note:'Час на кассету. Мутнее, цвет сильнее плывёт'},EP:{bw:2,add:.24,hz:4600,note:'Полтора часа на кассету. Почти каша, звук глухой'}};
-const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,month:'',cur:''};
+const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(!MODES[S.mode])S.mode='SP';
 /* ---------- плёнки: у каждой своя картинка, звук и обложка ---------- */
@@ -31,9 +31,9 @@ const gl=cv.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffe
 const VS='attribute vec2 a;varying vec2 uv;void main(){uv=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
 const HEAD='precision highp float;varying vec2 uv;';
 const FS={
-cam:HEAD+`uniform sampler2D v,o,old;uniform vec2 rot;uniform vec3 tint,lift;uniform float fa,sa,k,sat,con,trail;
+cam:HEAD+`uniform sampler2D v,o,old;uniform vec2 rot;uniform vec3 tint,lift;uniform float fa,sa,k,sat,con,trail,mir;
 void main(){
-  vec2 p=(uv-.5)*vec2(fa,1.);
+  vec2 p=(uv-.5)*vec2(fa*mir,1.); /* mir=-1: фронталка как зеркало, дата при этом не переворачивается */
   p=vec2(rot.x*p.x-rot.y*p.y,rot.y*p.x+rot.x*p.y)*k;
   vec2 q=.5+p/vec2(sa,1.);
   vec3 c=texture2D(v,q).rgb*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);
@@ -234,7 +234,7 @@ const render=(hold=false)=>{
     [B.a,B.b]=[B.b,B.a];
     const r=src.kind==='cam'?S.rot:0,fa=W/H,sa=w/h,sw=r%2;
     const k=Math.min(sa/(sw?1:fa),1/(sw?fa:1))/(src.kind==='cam'?zoom:1);
-    pass('cam',B.a,{v:vt,o:ot,rot:[[1,0],[0,1],[-1,0],[0,-1]][r],fa,sa,k,old:B.b.x,sat:T.sat,con:T.con,tint:T.tint,lift:T.lift,trail:T.trail});
+    pass('cam',B.a,{v:vt,o:ot,rot:[[1,0],[0,1],[-1,0],[0,-1]][r],fa,sa,k,mir:src.front&&S.mirror==='on'?-1:1,old:B.b.x,sat:T.sat,con:T.con,tint:T.tint,lift:T.lift,trail:T.trail});
   }
   pass('smr',B.s,{c:B.a.x});
   frameN=(frameN+1)%997;
@@ -285,7 +285,7 @@ const motor=()=>{
 const tone=()=>{if(!A)return;const w=wear(),hz=MODES[S.mode].hz*(1-.3*w)*T.hz;A.lp.frequency.value=A.lp2.frequency.value=hz;A.wow.gain.value=.0003+.0016*w;A.flu.gain.value=.00001+.00009*w;A.hiss.gain.value=.006+.03*w;A.hg.gain.value=.002+.006*w};
 
 /* ---------- камера ---------- */
-let camS,micS,micN,face='environment',lampOn=false,busy=false,wake;
+let hinted=0,camS,micS,micN,face='environment',lampOn=false,busy=false,wake;
 const stopCam=()=>{camS?.getTracks().forEach(t=>t.stop());camS=null};
 const startCam=async()=>{
   if(busy)return false;busy=true;say('');
@@ -299,16 +299,17 @@ const startCam=async()=>{
     let st,quiet=false;
     try{st=await navigator.mediaDevices.getUserMedia(live?{video}:{video,audio:au})}
     catch(e){if(live)throw e;st=await navigator.mediaDevices.getUserMedia({video});quiet=true}
+    if(asleep){st.getTracks().forEach(t=>t.stop());back=true;return false}
     camS=new MediaStream(st.getVideoTracks());
     if(st.getAudioTracks().length){micS=new MediaStream(st.getAudioTracks());micN?.disconnect();micN=ac.createMediaStreamSource(micS);micN.connect(A.inp)}
     feed.srcObject=camS;await feed.play();
-    src={kind:'cam',el:feed};zWant=zoom=1;
+    src={kind:'cam',el:feed,front:(camS.getVideoTracks()[0].getSettings?.().facingMode||face)==='user'};zWant=zoom=1;
     const cap=camS.getVideoTracks()[0].getCapabilities?.()||{};
     lampOn=false;$('lamp').classList.remove('on');$('lamp').hidden=!cap.torch;
     $('gate').hidden=true;
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
     if(quiet)say('Микрофон закрыт, на плёнке будет только шипение.');
-    else if(S.fmt==='4:3'&&innerHeight>innerWidth)say('Поверни телефон боком: в кадр влезет больше.',4500);
+    else if(S.fmt==='4:3'&&innerHeight>innerWidth&&!hinted++)say('Поверни телефон боком: в кадр влезет больше.',4500);
     return true;
   }catch(e){
     src={kind:'demo'};$('gate').hidden=document.body.classList.contains('shop');
@@ -413,7 +414,7 @@ $('rec').addEventListener('click',()=>buzz('heavy'));
 {const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),d=g.createImageData(128,128);for(let i=0;i<d.data.length;i+=4){const v=Math.random()<.5?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=Math.random()*17}g.putImageData(d,0,0);document.documentElement.style.setProperty('--grain',`url(${c.toDataURL()})`);}
 const seg=(id,key,fn)=>{const r=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));$(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(mr)return say('Сначала останови запись.',2500);S[key]=v;keep();r();fn?.()};r()};
 const note=()=>{$('modeNote').textContent=MODES[S.mode].note;tone();reels()};
-seg('mode','mode',note);seg('date','date');seg('fmt','fmt',()=>size(S.fmt));
+seg('mode','mode',note);seg('date','date');seg('mirror','mirror');seg('fmt','fmt',()=>size(S.fmt));
 const wv=()=>{$('wearV').textContent=S.wear+'%';tone()};
 $('wear').value=S.wear;$('wear').oninput=e=>{S.wear=+e.target.value;wv();keep()};
 $('turn').onclick=()=>{S.rot=(S.rot+1)%4;keep();if(src.kind!=='cam')say('Поворот сработает, когда включишь камеру.',3000)};
@@ -735,7 +736,7 @@ const tv=(()=>{
   const aim=()=>{const g=seek.value/1000*total;if(Math.abs(g-pos())<.15)return;start(g>pos()?1:-1,g)};
   seek.oninput=()=>{drag=true;aim()};seek.onchange=()=>{aim();drag=false};
   $('tvx').onclick=()=>{on=false;wind=null;turnN++;busy=false;v.pause();if(u)URL.revokeObjectURL(u);u='';v.removeAttribute('src');v.load();$('tv').classList.remove('open')};
-  return{open(t){
+  return{pause(){if($('tv').classList.contains('open')&&(on||wind)){if(wind)stop();on=false;v.pause();icon()}},open(t){
     list=of(t);if(!list.length)return;name=t.title;total=0;off=list.map(c=>{const o=total;total+=c.sec;return o});
     $('vt').textContent=name;const tall=t.fmt==='3:4';$('tube').style.aspectRatio=tall?'3/4':'4/3';fx.width=tall?360:480;fx.height=tall?480:360;c2.fillRect(0,0,480,480);
     $('tv').classList.add('open');on=true;wind=null;fin=false;icon();show('PLAY');
@@ -743,12 +744,23 @@ const tv=(()=>{
     v.play().catch(()=>{});load(0).then(()=>{if(on&&!wind&&!ph()&&v.paused)run()});pl=performance.now();requestAnimationFrame(loop2)}};
 })();
 
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(mr&&src.kind==='cam')recStop();return}
-  ac?.resume();
+/* ---------- свернули: камера и микрофон выключаются совсем, вернулись: включаются сами ---------- */
+let asleep=false,back=false;
+const sleep=()=>{
+  if(asleep)return;asleep=true;recStop();tv.pause();
+  if(src.kind==='cam'||busy){back=true;src={kind:'demo'}}
+  stopCam();micS?.getTracks().forEach(t=>t.stop());micS=null;micN?.disconnect();micN=null;feed.srcObject=null;
+  lampOn=false;$('lamp').classList.remove('on');zHold=0;ac?.suspend().catch(()=>{});
+};
+const awake=async()=>{
+  if(document.hidden||!asleep)return;asleep=false;ac?.resume().catch(()=>{});
   if(document.body.classList.contains('shop')&&state==='wait'&&S.month!==month())shop();
-  if(src.kind==='cam'){const t=camS?.getVideoTracks()[0];if(!t||t.readyState==='ended')startCam();else feed.play().catch(()=>{});navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{})}
-});
+  if(back){back=false;while(busy)await new Promise(r=>setTimeout(r,80));if(!asleep)await startCam();if(document.body.classList.contains('shop')&&!asleep)$('out').hidden=!(src.kind==='cam'&&cur())}
+};
+document.addEventListener('visibilitychange',()=>document.hidden?sleep():awake());
+addEventListener('pagehide',sleep);addEventListener('pageshow',awake);
+/* после паузы айфон иногда будит звук только по касанию */
+addEventListener('pointerdown',()=>{if(ac&&ac.state!=='running'&&!asleep)ac.resume().catch(()=>{})},true);
 cv.addEventListener('webglcontextlost',e=>e.preventDefault());
 cv.addEventListener('webglcontextrestored',()=>{initGL();size(S.fmt)});
 
@@ -762,6 +774,7 @@ if(/tgWebApp/.test(location.hash)){
     go(()=>{tg.setHeaderColor('#48484b');tg.setBackgroundColor('#2c2c2f')});
     if(has('7.7'))go(()=>tg.disableVerticalSwipes()); /* чтобы приближение пальцем не закрывало камеру */
     if(has('8.0')){
+      go(()=>{tg.onEvent('deactivated',sleep);tg.onEvent('activated',awake)}); /* свёрнуто внутри самого Телеграма */
       if(/ios|android/.test(tg.platform))go(()=>tg.requestFullscreen());
       $('home').hidden=false;$('home').onclick=()=>go(()=>tg.addToHomeScreen());
     }
