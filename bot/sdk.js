@@ -35,5 +35,7 @@ export const kv = {
     if (now) { owner = now; return false; }
     await listen(value); owner = value; return true;
   },
+  set: async (key, value, { ttl } = {}) => remember('set', key, value, ttl),
+  tally: async days => remember('tally', days),
   incr: async (key, by, { ttl } = {}) => remember('incr', key, by, ttl),
 };

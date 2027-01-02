@@ -5,6 +5,7 @@ import { api, kv, listen, ownerIn, secretOf, use } from './sdk.js';
 import onMessage from './serverless/message.js';
 import onCheckout from './serverless/pre_checkout_query.js';
 import { send } from './send.js';
+import { report, seen } from './stats.js';
 export { Store } from './store.js';
 
 const SITE = 'https://vishnya69.github.io/meetocam/';
@@ -28,17 +29,20 @@ const DESCRIPTION = `Привет, я Мито! 📼
 const esc = s => String(s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 // Тексты в профиле бота. Когда меняешь их, увеличь TEXTS: бот обновит профиль сам при первом сообщении.
-const TEXTS = 3;
+const TEXTS = 4;
+const COMMANDS = [
+  { command: 'start', description: 'Открыть камеру' },
+  { command: 'invite', description: 'Позвать друга и получить плёнку' },
+  { command: 'help', description: 'Как это работает' },
+  { command: 'paysupport', description: 'Вопрос по оплате' },
+  { command: 'terms', description: 'Условия покупки' },
+];
 const texts = [
   ['Описание до нажатия «Старт»', () => api.setMyDescription({ description: DESCRIPTION })],
   ['Коротко о боте', () => api.setMyShortDescription({ short_description: ABOUT })],
-  ['Команды', () => api.setMyCommands({ commands: [
-    { command: 'start', description: 'Открыть камеру' },
-    { command: 'invite', description: 'Позвать друга и получить плёнку' },
-    { command: 'help', description: 'Как это работает' },
-    { command: 'paysupport', description: 'Вопрос по оплате' },
-    { command: 'terms', description: 'Условия покупки' },
-  ] })],
+  ['Команды', () => api.setMyCommands({ commands: COMMANDS })],
+  // Хозяину кассы в списке видна ещё и сводка
+  ['Команда /stats для хозяина', async () => { const id = await kv.get('owner'); if (id) await api.setMyCommands({ commands: [{ command: 'stats', description: 'Звёзды, люди и плёнки' }, ...COMMANDS], scope: { type: 'chat', chat_id: id } }); }],
   // В адресе камеры лежит адрес бота: по нему приложение отправляет снимки в чат
   ['Кнопка камеры у поля ввода', async () => api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Камера', web_app: { url: SITE + '?api=' + await kv.get('api') } } })],
 ];
@@ -78,6 +82,13 @@ ${rows.map(([n, e]) => `<p style="background:#fff;border-radius:10px;padding:10p
 ${me ? `<p>${owner ? 'Касса открыта.' : 'Остался один шаг: открой кассу. Хозяином станет тот, кто нажмёт первым.'}</p><p><a style="display:block;text-align:center;background:#0d55e0;color:#fff;border-radius:10px;padding:14px;font-weight:700;text-decoration:none" href="https://t.me/${me}${owner ? '' : '?start=kassa'}">${owner ? 'Открыть @' + me : 'Открыть кассу'}</a></p>` : ''}</main>`,
   { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } });
 
+// Сводка только хозяину, остальным бот ответит как обычно
+const forOwner = async m => {
+  if (!/^\/stats(@\w+)?$/.test(m.text || '') || m.chat.type !== 'private' || m.from.id !== await kv.get('owner')) return false;
+  let text; try { text = await report(); } catch (e) { console.error(e); text = 'Не получилось посчитать, попробуй ещё раз через минуту.'; }
+  await api.sendMessage({ chat_id: m.chat.id, text, parse_mode: 'HTML' }); return true;
+};
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -89,13 +100,14 @@ export default {
       try {
         const update = await req.json();
         if (update.pre_checkout_query) await onCheckout(update.pre_checkout_query);
-        else if (update.message) await onMessage(update.message);
+        else if (update.message) await (await forOwner(update.message) || onMessage(update.message));
       } catch (e) { console.error(e); }
       ctx.waitUntil(refresh().catch(e => console.error(e)));
       return new Response('ok');
     }
     use(env, url.origin);
     if (url.pathname === '/send') return send(req, env);
+    if (url.pathname === '/seen') return seen(req, env);
     if (url.pathname === '/' || url.pathname === '/setup') return page(await setup());
     return new Response('Тут ничего нет', { status: 404 });
   },

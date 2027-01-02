@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=28;
+const VER=29;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -11,6 +11,8 @@ if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r
 }).catch(()=>{});
 /* адрес бота приходит в кнопке из чата. По нему снимки можно прислать в этот чат */
 const API=(a=>/^meetocam-bot\.[a-z0-9-]+\.workers\.dev$/.test(a)?a:'')(new URLSearchParams(location.search).get('api')||'');
+/* для общей статистики: открыл камеру, взял плёнку, доснял. Без названий и снимков */
+const tell=ev=>{try{if(API&&tg?.initData)fetch(`https://${API}/seen`,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({init:tg.initData,ev:[ev]})}).catch(()=>{})}catch{}};
 const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
@@ -614,8 +616,8 @@ const naming=()=>{
 $('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 const take=async()=>{
   const title=$('name').value.trim()||MON[new Date().getMonth()],now=Date.now();let t;shape='';
-  if(isP()){t={id:'f'+now,kind:'film',look:pick,title,born:now,size:Film.SIZE,used:0,done:0,dev:0};films.push(t);S.film=t.id}
-  else{t={id:'t'+now,look:pick,title,fmt:S.fmt,born:now,used:0,done:0,cover:null};tapes.push(t);S.cur=t.id}
+  if(isP()){t={id:'f'+now,kind:'film',look:pick,title,born:now,size:Film.SIZE,used:0,done:0,dev:0};films.push(t);S.film=t.id;tell('photo')}
+  else{t={id:'t'+now,look:pick,title,fmt:S.fmt,born:now,used:0,done:0,cover:null};tapes.push(t);S.cur=t.id;tell('video')}
   if(gifted()!==month())setGift(month());else if(extra()){S[ck2()]--;t.extra=1;keep()}
   saveTape(t);try{navigator.storage?.persist?.()}catch{}
   insert(t);leave();
@@ -648,7 +650,7 @@ const eject=t=>{
 };
 const finishFilm=async(f,full)=>{f.done=Date.now();S.film='';keep();await saveTape(f);buzz('heavy');insert(null);document.body.classList.remove('load');shop();lab(f,full)};
 const finish=async(t,full)=>{
-  t.done=Date.now();S.cur='';keep();await saveTape(t);buzz('heavy');insert(null);
+  t.done=Date.now();S.cur='';keep();tell('tape');await saveTape(t);buzz('heavy');insert(null);
   document.body.classList.remove('load');shop();room();hold(t,full?'Плёнка кончилась! Кассета готова.':'Кассета готова. Покрути её.');
 };
 const waiting=()=>{
@@ -883,7 +885,7 @@ const soak=async f=>{
   if(bad){$('dinfo').textContent=`Не проявилось: ${frames(bad)}.`;buttons('dact',[['Ещё раз',()=>soak(f)],...(bad<all.length?[['Смотреть остальное',()=>dry(f),'alt']]:[])]);return}
   dry(f);
 };
-const dry=async f=>{f.dev=Date.now();await saveTape(f);buzz('heavy');close('dark');if(document.body.classList.contains('home'))room();else shop();album(f)};
+const dry=async f=>{f.dev=Date.now();tell('film');await saveTape(f);buzz('heavy');close('dark');if(document.body.classList.contains('home'))room();else shop();album(f)};
 $('darkx').onclick=()=>{labRun++;close('dark');Film.free();room()};
 const trash=async f=>{for(const c of shotsOf(f))await dropClip(c);shots=shots.filter(c=>c.tape!==f.id);films=films.filter(x=>x!==f);await io('tapes',s=>s.delete(f.id));close('dark');close('album');room()};
 
@@ -1394,7 +1396,7 @@ if(/tgWebApp/.test(location.hash)){
   j.onload=()=>{
     tg=window.Telegram?.WebApp;if(!tg)return;
     const has=v=>tg.isVersionAtLeast?.(v),go=f=>{try{f()}catch{}};
-    go(()=>tg.ready());go(()=>tg.expand());
+    go(()=>tg.ready());go(()=>tg.expand());tell('open');
     paint();
     if(has('7.7'))go(()=>tg.disableVerticalSwipes()); /* чтобы приближение пальцем не закрывало камеру */
     if(has('8.0')){

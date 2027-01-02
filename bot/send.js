@@ -1,6 +1,7 @@
 // Снимки из приложения в чат. Телеграм на Андроиде не даёт мини-приложению сохранить файл, поэтому его присылает бот.
 // Файл идёт сразу в Телеграм и только в чат того, кто его отправил: это видно по подписи Телеграма. У нас ничего не остаётся.
 import { kv } from './sdk.js';
+import { count } from './stats.js';
 
 const HOME = 'https://vishnya69.github.io';
 const MB = 1048576, ALBUM = 10, LIMIT = 49 * MB, PER_DAY = 400;
@@ -83,7 +84,7 @@ export const send = async (req, env) => {
   let d;
   try { d = await (await (clip ? video : photos)(who.id, m, clip ? req.body : req, `https://api.telegram.org/bot${env.BOT_TOKEN}/`)).json(); }
   catch (e) { console.error('send', e?.message); return say({ error: 'net' }, 502); }
-  if (d.ok) return say({ ok: true });
+  if (d.ok) { await count('sent', clip ? 1 : s.length).catch(() => {}); return say({ ok: true }); }
   // 403: человек остановил бота или ещё ни разу ему не писал
   if (d.error_code === 403 || /chat not found/i.test(d.description || '')) return say({ error: 'write' }, 403);
   if (d.parameters?.retry_after) return say({ error: 'wait', sec: d.parameters.retry_after }, 429);

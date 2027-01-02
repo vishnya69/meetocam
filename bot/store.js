@@ -16,6 +16,16 @@ export class Store extends DurableObject {
     this.sql.exec('INSERT OR REPLACE INTO kv VALUES (?, ?, ?)', k, JSON.stringify(v), ttl ? Date.now() + ttl * 1000 : null);
     return true;
   }
+  // Сколько людей и что делали: days — начала дня, недели и месяца
+  tally(days) {
+    const num = (q, ...a) => this.sql.exec('SELECT COUNT(*) AS n FROM kv WHERE ' + q, ...a).one().n;
+    // У тех, кто пришёл до появления сводки, день знакомства неизвестен: там стоит просто 1
+    const from = p => days.map(d => num("k LIKE ? AND v LIKE '\"%' AND v >= ?", p + '%', JSON.stringify(d).slice(0, -1)));
+    return {
+      people: num("k LIKE 'u:%'"), fresh: from('u:'), ever: num("k LIKE 's:%'"), active: from('s:'), friends: num("k LIKE 'inv:%'"),
+      days: this.sql.exec("SELECT k, v FROM kv WHERE k LIKE 'n:%'").toArray().map(r => { const [, day, name] = r.k.split(':'); return { day, name, n: +r.v }; }),
+    };
+  }
   add(k, v, ttl) { return this.get(k) === null ? this.set(k, v, ttl) : false; }
   incr(k, by, ttl) {
     const n = this.get(k);
