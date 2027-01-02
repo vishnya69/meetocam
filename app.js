@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=22;
+const VER=23;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -13,7 +13,7 @@ const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
 const MODE={bw:1,add:0,hz:9500}; /* скорость одна, SP */
-const S={wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',cv:0,cp:0,buys:[],inv:'',face:'environment'};
+const S={wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',cv:0,cp:0,buys:[],inv:'',face:'environment',shine:'on',tilt:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 delete S.mode;
 /* ---------- плёнки: у каждой своя картинка, звук и обложка ---------- */
@@ -489,7 +489,7 @@ for(const n of['p-key-dn','p-key-on','v-key-dn','p-rec-dn','v-rec-dn','p-flip-dn
 const seg=(id,key,fn)=>{const r=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));$(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(mr)return say('Сначала останови запись.',2500);S[key]=v;keep();r();fn?.()};r()};
 addEventListener('resize',()=>eyeKey='');
 const note=()=>{tone();reels()};
-seg('date','date');seg('leaks','leaks');seg('mirror','mirror');
+seg('date','date');seg('leaks','leaks');seg('mirror','mirror');seg('shine','shine',async()=>{if(S.shine==='on'&&!await Shine.ask()){S.shine='off';keep();shineRow()}});
 const wv=()=>{$('wearV').textContent=S.wear+'%';tone()};
 $('wear').value=S.wear;$('wear').oninput=e=>{S.wear=+e.target.value;wv();keep()};
 $('turn').onclick=()=>{S.rot=(S.rot+1)%4;keep();if(src.kind!=='cam')say('Поворот сработает, когда включишь камеру.',3000)};
@@ -1183,6 +1183,14 @@ if(/tgWebApp/.test(location.hash)){
 /* ---------- старт ---------- */
 const Q=new URLSearchParams(location.search),gave=Q.get('gift')?claimGift(Q.get('gift')):'',got=Q.get('paid')?claim(Q.get('paid')):gave;
 note();wv();
+/* блики двигаются от наклона телефона. В Телеграме работают сразу. В браузере сначала просто слушаем датчики,
+   а если он молчит, в меню остаётся «Выключены», и разрешение спросим по нажатию */
+const inTg=/tgWebApp/.test(location.hash);let felt=false;
+const shineRow=()=>{const ask=!inTg&&Shine.needAsk();$('shineRow').hidden=!S.tilt&&!ask;const v=S.shine==='on'&&(felt||!ask)?'on':'off';$('shine').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+shineRow();if(!inTg&&S.tilt&&S.shine==='on')addEventListener('pointerup',()=>felt||Shine.ask(),{once:true});
+Shine.run({tg:()=>tg,lite:LITE,dpr:()=>LITE?1:Math.min(2,devicePixelRatio||1),gap:()=>LITE?50:mr?33:15,
+  live:()=>S.shine==='on'&&(!inTg||!!tg)&&!asleep&&!watching&&!document.hidden&&!$('panel').open&&!(LITE&&mr),
+  seen:()=>{felt=true;if(!S.tilt){S.tilt=1;keep()}shineRow()}});
 if(!gl)say('Видеоускорение выключено, эффект плёнки не заработает.',0);
 else{initGL();size(S.fmt);requestAnimationFrame(loop)}
 (async()=>{

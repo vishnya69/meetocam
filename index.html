@@ -448,6 +448,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
     <div class="row po"><p>Засветы на фото</p><div class="seg" id="leaks"><button data-v="off">Нет</button><button data-v="norm">Редко</button><button data-v="more">Чаще</button></div></div>
     <div class="row"><p>Дата в кадре и на фото</p><div class="seg" id="date"><button data-v="off">Нет</button><button data-v="now">Сегодня</button><button data-v="1996">1996 год</button></div></div>
     <div class="row"><p>Фронтальная камера</p><div class="seg" id="mirror"><button data-v="on">Как в зеркале</button><button data-v="off">Без зеркала</button></div></div>
+    <div class="row" id="shineRow" hidden><p>Блики на корпусе</p><div class="seg" id="shine"><button data-v="on">Двигаются</button><button data-v="off">Выключены</button></div></div>
     <button class="wide line" id="turn">Картинка на боку? Повернуть на 90°</button>
     <div id="chrome" hidden><button class="wide">Открыть в Chrome</button><small>На Андроиде Телеграм каждый раз спрашивает про камеру и не даёт сохранять файлы. В Chrome хватит одного разрешения. Полка там будет своя, кассеты отсюда не переедут.</small></div>
     <button class="wide line" id="home" hidden>Вынести иконку на экран «Домой»</button>
@@ -517,6 +518,9 @@ body{background:linear-gradient(118deg,#ffffff1f,#ffffff05 34%,#0000 46%,#0005),
 #finder,.photo #finder{box-shadow:none}
 #finder::after{box-shadow:inset 0 3px 9px #000,inset 0 0 22px #000a;background:linear-gradient(116deg,#ffffff24,#ffffff0d 21%,#ffffff05 30%,transparent 30.4% 62%,#ffffff08 62.4% 70%,transparent 70.4%)}
 .photo #finder::after{border-radius:12px}
+/* живые блики вместо нарисованных на стекле */
+#gleam{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .5s}
+.shine #gleam{opacity:1}.shine #finder::after,.shine #hatch::before{background:none}
 body:not(.cam) #finder::after{display:block;background:none}
 #brand{padding:0 9px}
 #brand b,.photo #brand b{width:94px;height:24px;flex:none;padding:0;font-size:0;-webkit-background-clip:border-box;background-clip:border-box;background:url(skin/v-name.webp) -18px -19px/160px 62px no-repeat}
@@ -599,6 +603,7 @@ body:not(.photo):not(.shop) #lid::after{content:"";position:absolute;left:50%;bo
 <i id="pop"></i>
 <script src="art.js?v=12"></script>
 <script src="film.js?v=17"></script>
-<script src="app.js?v=22"></script>
+<script src="shine.js?v=1"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
