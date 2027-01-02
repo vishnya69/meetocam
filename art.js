@@ -279,9 +279,11 @@ const back=t=>{
   box(c,34,FH-150,212,112,'#fff');let bx=46;while(bx<232){const w=1+(R()*4|0);box(c,bx,FH-142,w,80,'#111');bx+=w+1+(R()*4|0)}txt(c,t.code||'0 000000 000000',140,FH-44,'24px VT323,monospace','#111');
   if(t.mito)c.drawImage(t.mito,430,FH-190,140,140*t.mito.height/t.mito.width);
   logo(c,262,FH-48,p.ink,p.line);worn(c,FW,FH,33,.8);return e};
+/* своя картинка заходит с обложки на корешок */
+const strip=(c,i)=>{const iw=i.width||i.naturalWidth,ih=i.height||i.naturalHeight,k=Math.max(600/iw,FH/ih),w=SW/k,h=FH/k;c.drawImage(i,Math.max(0,(iw-600/k)/2),(ih-h)/2,w,h,0,0,SW,FH);c.fillStyle='#0000002e';c.fillRect(0,0,SW,FH)};
 const spine=t=>{
   const e=mk(SW,FH),c=e.getContext('2d'),p=PAL[t.look];
-  c.drawImage(base(t.look),20,0,120,FH,0,0,SW,FH);c.globalAlpha=.9;box(c,0,0,SW,FH,p.bg);c.globalAlpha=1;
+  c.drawImage(base(t.look),20,0,120,FH,0,0,SW,FH);c.globalAlpha=.9;box(c,0,0,SW,FH,p.bg);c.globalAlpha=1;if(t.img)strip(c,t.img);
   stripes(c,0,30,SW,42,p.line);stripes(c,0,FH-72,SW,42,p.line);
   c.save();c.translate(SW/2,FH/2-54);c.rotate(-Math.PI/2);c.shadowColor='#0006';c.shadowBlur=6;box(c,-310,-56,620,112,p.lab);c.shadowColor='transparent';box(c,-310,42,620,2,p.line[0]);txt(c,t.title,0,26,fit(c,t.title,590,s=>`600 ${s}px Caveat,cursive`,92),p.pen);c.restore();
   if(t.mito)c.drawImage(t.mito,16,FH-236,124,124*t.mito.height/t.mito.width);
@@ -338,12 +340,45 @@ const can=(look,o={})=>{const e=clone(can0(look));if(o.title){const c=e.getConte
 /* корешок фотоальбома */
 const album=t=>{
   const e=mk(SW,FH),c=e.getContext('2d'),p=PALF[t.look],R=rnd(t.title.length*13+3);
-  box(c,0,0,SW,FH,p.bg);c.fillStyle=lin(c,0,0,SW,0,[0,'#0006'],[.14,'#fff3'],[.3,'#0000'],[.86,'#0000'],[1,'#0007']);c.fillRect(0,0,SW,FH);
+  box(c,0,0,SW,FH,p.bg);if(t.img)strip(c,t.img);c.fillStyle=lin(c,0,0,SW,0,[0,'#0006'],[.14,'#fff3'],[.3,'#0000'],[.86,'#0000'],[1,'#0007']);c.fillRect(0,0,SW,FH);
   for(const y of[64,FH-92])for(const d of[0,18])box(c,0,y+d,SW,6,p.ink+'66');
   for(let i=0;i<2;i++)for(let y=130;y<FH-130;y+=27)box(c,i?SW-20:8,y,12,15,p.ink+'40');
   c.save();c.translate(SW/2,FH/2-30);c.rotate(-Math.PI/2);c.shadowColor='#0006';c.shadowBlur=6;box(c,-300,-46,600,92,p.lab);c.shadowColor='transparent';txt(c,t.title,0,22,fit(c,t.title,570,q=>`600 ${q}px Caveat,cursive`,78),p.pen);c.restore();
   txt(c,String(p.iso),SW/2,FH-112,fit(c,String(p.iso),SW-44,q=>fz(F8,q),56),p.ink);txt(c,'ФОТО',SW/2,54,fz(F8,34),p.ink);
   worn(c,SW,FH,t.title.length+19,.9);return e};
+/* ---------- фотоальбом целиком: обложка, задник и обрез страниц. Холст 750×996 ---------- */
+const AW=750;
+const cloth=(c,w,h,p,R)=>{
+  box(c,0,0,w,h,p.bg);c.globalAlpha=.10;for(let y=0;y<h;y+=4)box(c,0,y,w,1.6,y%8?'#000':'#fff');for(let x=0;x<w;x+=4)box(c,x,0,1.6,h,x%8?'#000':'#fff');c.globalAlpha=1;
+  for(let i=0;i<14;i++){const x=R()*w,y=R()*h,q=90+R()*190;c.fillStyle=rad(c,x,y,0,q,i%2?'#ffffff14':'#00000014','#0000');c.fillRect(x-q,y-q,q*2,q*2)}
+};
+/* сгиб у корешка и прошивка */
+const hinge=(c,x,p,m)=>{c.fillStyle=lin(c,x-16,0,x+16,0,[0,'#0000'],[.4,'#0008'],[.52,'#000a'],[.62,'#fff5'],[1,'#0000']);c.fillRect(x-16,0,32,FH);for(let y=22;y<FH-10;y+=27){rr(c,m?x+26:x-40,y,7,15,3);c.fillStyle=p.ink+'66';c.fill()}};
+const corner=(c,x,y,sx,sy)=>{c.save();c.translate(x,y);c.scale(sx,sy);poly(c,[[0,0],[78,0],[0,78]],lin(c,0,0,46,46,'#fbfbf8','#b9b8b2','#8d8c87'));line(c,[[78,0],[0,78]],'#0005',3);line(c,[[62,6],[6,62]],'#fff9',2);c.restore()};
+const albumFront=t=>{
+  const e=mk(AW,FH),c=e.getContext('2d'),p=PALF[t.look],R=rnd(t.look.length*91+7);cloth(c,AW,FH,p,R);
+  if(t.img){const i=t.img,iw=i.width||i.naturalWidth,ih=i.height||i.naturalHeight,w=AW-70,k=Math.max(w/iw,FH/ih);c.save();c.beginPath();c.rect(70,0,w,FH);c.clip();c.drawImage(i,70+(w-iw*k)/2,(FH-ih*k)/2,iw*k,ih*k);c.restore();sticker(c,t.title,300,FH-104,380,98,p,-.03)}
+  else{
+    txt(c,'ФОТОАЛЬБОМ',410,112,fz(F8,66),p.ink);box(c,150,136,520,5,p.ink+'aa');
+    c.save();c.shadowColor='#0008';c.shadowBlur=16;c.shadowOffsetY=6;box(c,134,174,552,566,'#fffdf6');c.restore();
+    c.save();c.beginPath();c.rect(156,196,508,522);c.clip();c.translate(156,196);c.scale(508/300,508/300);c.translate(0,-150);LAB[t.look](c,R);c.restore();
+    c.strokeStyle='#0004';c.lineWidth=3;c.strokeRect(156,196,508,522);for(const[x,y,a,b]of[[128,168,1,1],[692,168,-1,1],[128,746,1,-1],[692,746,-1,-1]])corner(c,x,y,a,b);
+    sticker(c,t.title,410,826,500,96,p,-.012);logo(c,112,950,p.ink,p.line);txt(c,`«${p.name}», ISO ${p.iso}`,700,950,fz(F7,32),p.ink,'right');
+  }
+  hinge(c,70,p);worn(c,AW,FH,t.title.length+41,.8);return e};
+const albumBack=t=>{
+  const e=mk(AW,FH),c=e.getContext('2d'),p=PALF[t.look],R=rnd(77);cloth(c,AW,FH,p,R);
+  txt(c,t.title,345,118,fit(c,t.title,560,q=>`600 ${q}px Caveat,cursive`,92),p.ink);
+  /* контрольный отпечаток: плёнка, разрезанная на полоски */
+  const th=(t.thumbs||[]).slice(0,9),n=Math.max(3,Math.ceil(th.length/3)*3);
+  for(let r=0;r<n/3;r++){const y=160+r*200;c.save();c.translate(345,y+88);c.rotate((r%2?1:-1)*.007);c.shadowColor='#0007';c.shadowBlur=10;c.shadowOffsetY=4;box(c,-290,-90,580,180,'#121113');c.shadowColor='transparent';for(let x=-280;x<280;x+=23)for(const q of[-83,69]){rr(c,x,q,13,13,3);c.fillStyle=p.bg;c.fill()}
+    for(let i=0;i<3;i++){const im=th[r*3+i],x=-284+i*190,w=184,h=124;box(c,x+3,-62,w,h,im?'#fff':'#2a2224');if(im){const k=Math.max(w/im.width,h/im.height);c.save();c.beginPath();c.rect(x+3,-62,w,h);c.clip();c.drawImage(im,x+3+w/2-im.width*k/2,-im.height*k/2,im.width*k,im.height*k);c.restore()}}c.restore()}
+  let y=160+n/3*200+38;(t.facts||[]).forEach(q=>{txt(c,q,56,y,fz(F7,30),p.ink,'left');y+=38});
+  logo(c,56,950,p.ink,p.line);if(t.mito)c.drawImage(t.mito,500,FH-196,150,150*t.mito.height/t.mito.width);
+  hinge(c,AW-70,p,1);worn(c,AW,FH,57,.8);return e};
+/* страницы между корками, сбоку и сверху */
+const pages=t=>{const e=mk(SW,FH),c=e.getContext('2d'),p=PALF[t.look],R=rnd(9);box(c,0,0,SW,FH,'#e9dfc8');for(let x=15;x<SW-15;x+=3.2){box(c,x,0,1.5,FH,R()<.14?'#8a7a5e':R()<.5?'#cdbf9f':'#fffaf0');if(R()<.16)box(c,x,90+R()*500,2.4,80+R()*200,['#b5563c','#3f7bb0','#6d8f4a','#33302e'][R()*4|0]+'bb')}for(const x of[0,SW-15])box(c,x,0,15,FH,p.bg);c.fillStyle=lin(c,0,0,SW,0,[0,'#0000'],[.1,'#0007'],[.24,'#0000'],[.76,'#0000'],[.9,'#0007'],[1,'#0000']);c.fillRect(0,0,SW,FH);return e};
+const pagesTop=t=>{const e=mk(AW,SW),c=e.getContext('2d'),p=PALF[t.look],R=rnd(4);box(c,0,0,AW,SW,'#e9dfc8');for(let y=15;y<SW-15;y+=3.2)box(c,0,y,AW,1.5,R()<.14?'#8a7a5e':R()<.5?'#cdbf9f':'#fffaf0');for(const y of[0,SW-15])box(c,0,y,AW,15,p.bg);box(c,0,0,22,SW,p.bg);c.fillStyle=lin(c,0,0,0,SW,[0,'#0000'],[.1,'#0007'],[.24,'#0000'],[.76,'#0000'],[.9,'#0007'],[1,'#0000']);c.fillRect(0,0,AW,SW);return e};
 const fonts=()=>Promise.race([Promise.all(['600 90px Caveat','80px "Russo One"','80px "Dela Gothic One"','80px Tiny5','40px VT323','italic 800 30px "Sofia Sans Condensed"','700 28px "Sofia Sans Condensed"','500 28px "Sofia Sans Condensed"','800 90px "Sofia Sans Condensed"'].map(f=>document.fonts.load(f,'Плёнка PAL 0123'))),new Promise(r=>setTimeout(r,4000))]).then(()=>{for(const k in memo)delete memo[k];for(const k in memoF)delete memoF[k]}).catch(()=>{});
-return{front,back,spine,side,cap,can,album,fonts,PAL,PALF,looks:Object.keys(DRAW)};
+return{front,back,spine,side,cap,can,album,albumFront,albumBack,pages,pagesTop,fonts,PAL,PALF,looks:Object.keys(DRAW)};
 })();
