@@ -101,7 +101,7 @@ export default async function (message) {
     return api.sendInvoice({ chat_id: message.chat.id, ...invoice(buy[1], buy[2]) });
   }
 
-  if (text.startsWith('/start')) {
+  if (text.startsWith('/start') && text !== '/start kassa') {
     const caption = hello(clean(message.from.first_name).slice(0, 40));
     try {
       return await api.sendPhoto({ chat_id: message.chat.id, photo: SITE + 'promo/hero.jpg?v=2', caption, parse_mode: 'HTML', reply_markup: openApp });
@@ -124,7 +124,7 @@ export default async function (message) {
   }
 
   // Команды хозяина
-  if (text === '/kassa') {
+  if (/^\/(start )?kassa$/.test(text)) {
     if (!owner) await kv.add('owner', me);
     if (await kv.get('owner', { consistent: true }) === me) {
       const [video, photo] = await Promise.all(['video', 'photo'].map(k => api.createInvoiceLink(invoice(k))));
