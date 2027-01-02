@@ -5,3 +5,12 @@ compatibility_date = "2026-10-01"
 # serverless/*.js берут api и kv отсюда
 [alias]
 "sdk" = "./sdk.js"
+
+# память бота, см. store.js
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Store"]

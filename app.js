@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=21;
+const VER=22;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -12,10 +12,10 @@ if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r
 const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
-const MODES={SP:{bw:1,add:0,hz:9500,note:'В кассету влезет 30 минут, самая чёткая запись'},LP:{bw:1.45,add:.1,hz:6800,note:'В кассету влезет час. Мутнее, цвет сильнее плывёт'},EP:{bw:2,add:.24,hz:4600,note:'В кассету влезет полтора часа. Почти каша, звук глухой'}};
-const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',cv:0,cp:0,buys:[],face:'environment'};
+const MODE={bw:1,add:0,hz:9500}; /* скорость одна, SP */
+const S={wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',cv:0,cp:0,buys:[],inv:'',face:'environment'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
-if(!MODES[S.mode])S.mode='SP';
+delete S.mode;
 /* ---------- плёнки: у каждой своя картинка, звук и обложка ---------- */
 const TAPES={
 home:{name:'Семейная',mood:'love',say:'Тёплая и домашняя. Как отец снимал на даче.',sat:1.06,con:.4,tint:[1.03,1,.95],lift:[0,0,0],trail:0,ghost:0,nz:1,cs:1,step:1,hz:1,w:0,line:['#e5402f','#f5bd1f','#3f9be0'],},
@@ -25,8 +25,10 @@ guard:{name:'Охрана',mood:'shock',say:'Чёрно-белая и дёрга
 pirate:{name:'Пиратка',mood:'laugh',say:'Копия с копии с копии. Цвет уплыл, звук утонул, зато душевно.',sat:1.42,con:.62,tint:[1.1,.96,.9],lift:[.02,.005,.02],trail:0,ghost:.17,nz:1.6,cs:2.1,step:1,hz:.6,w:.3,line:['#1b1a1d','#1b1a1d','#1b1a1d'],},
 disco:{name:'Дискотека',mood:'dizzy',say:'Всё светится и тянется следом. Держись за что-нибудь.',sat:1.75,con:.75,tint:[1.06,.92,1.16],lift:[.015,0,.03],trail:.87,ghost:0,nz:.8,cs:1.6,step:1,hz:1,w:0,line:['#ff2f9a','#c6ff2e','#7a3cff'],}};
 let T=TAPES.home;
-const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
-const wear=()=>Math.min(1,S.wear/100+MODES[S.mode].add+T.w);
+/* приложение может быть открыто дважды, например из чата с подарком: не затираем то, что выдали в соседнем окне */
+const catchUp=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if((o.buys||[]).length>(S.buys||[]).length){S.buys=o.buys;S.cv=o.cv;S.cp=o.cp;S.inv=o.inv||S.inv}}catch{}};
+const keep=()=>{catchUp();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const wear=()=>Math.min(1,S.wear/100+MODE.add+T.w);
 
 /* ---------- сообщение в видоискателе ---------- */
 let msgT,tg=null;
@@ -244,7 +246,7 @@ const render=(hold=false)=>{
   }
   pass('smr',B.s,{c:B.a.x});
   frameN=(frameN+1)%997;
-  const t=now%3600,w1=wear(),hd=frozen?1:0,bw=MODES[S.mode].bw,sz=[W,H];
+  const t=now%3600,w1=wear(),hd=frozen?1:0,bw=MODE.bw,sz=[W,H];
   pass('ln',B.l,{R:sz,t,seed:frameN,w:w1,hold:hd});
   pass('chr',B.c,{cur:B.a.x,prv:B.b.x,R:sz,bw});
   pass('tape',B.t,{cur:B.a.x,smr:B.s.x,lns:B.l.x,chr:B.c.x,nt,R:sz,t,seed:frameN,w:w1,bw,hold:hd,nz:T.nz,cs:T.cs,ghost:T.ghost,gray:T.sat?1:0});
@@ -296,7 +298,7 @@ const motor=()=>{
   set(A.mg.gain,on?MOTOR*(.6+.4*v):0,on?.09:.13);
   set(A.m1.frequency,372+46*v,.12);set(A.m2.frequency,752+92*v,.12);set(A.gear.frequency,46+22*v,.12);
 };
-const tone=()=>{if(!A)return;const w=wear(),hz=MODES[S.mode].hz*(1-.3*w)*T.hz;A.lp.frequency.value=A.lp2.frequency.value=hz;A.wow.gain.value=.0003+.0016*w;A.flu.gain.value=.00001+.00009*w;A.hiss.gain.value=.006+.03*w;A.hg.gain.value=.002+.006*w};
+const tone=()=>{if(!A)return;const w=wear(),hz=MODE.hz*(1-.3*w)*T.hz;A.lp.frequency.value=A.lp2.frequency.value=hz;A.wow.gain.value=.0003+.0016*w;A.flu.gain.value=.00001+.00009*w;A.hiss.gain.value=.006+.03*w;A.hg.gain.value=.002+.006*w};
 
 /* ---------- камера ----------
    Телеграм на Андроиде спрашивает разрешение при каждом включении камеры и ответ не запоминает.
@@ -308,8 +310,26 @@ const camSize=()=>S.kind==='photo'?{width:{ideal:1920},height:{ideal:1440},frame
 const stopCam=()=>{camS?.getTracks().forEach(t=>t.stop());camS=null};
 const stopMic=()=>{micS?.getTracks().forEach(t=>t.stop());micS=null;micN?.disconnect();micN=null};
 const inTgDroid=()=>LITE&&!!tg;
+/* ---- просмотр: камера, микрофон и звук съёмки выключаются совсем ----
+   Пока микрофон включён, айфон ведёт звук как в телефонном разговоре, и кассету почти не слышно. */
+let watching=false,camBack=false;
+const session=type=>{try{if(navigator.audioSession)navigator.audioSession.type=type}catch{}};
+const quiet=()=>{
+  stopCam();stopMic();feed.srcObject=null;ck?.close().catch(()=>{});ck=null;lampOn=false;lampUI();zHold=0;
+  const old=ac;ac=null;A=null;return old;
+};
+const rest=()=>{
+  if(watching||mr)return;watching=true;if(src.kind==='cam'||busy){camBack=true;setSrc({kind:'off'})}
+  quiet()?.close().catch(()=>{});wake?.release?.().catch(()=>{});wake=null;session('playback');$('out').hidden=true;
+};
+/* досмотрели: возвращаем камеру, если вышли прямо к ней. У прилавка она подождёт кнопки «Снимать» */
+const unrest=async()=>{
+  const c=document.body.classList;if(!watching||c.contains('home')||['tv','dark','album','case'].some(i=>$(i).classList.contains('open')))return;
+  watching=false;session('auto');const on=camBack&&!c.contains('shop');camBack=false;if(!on)return;
+  while(busy)await nap(80);if(!watching&&!asleep)await startCam();
+};
 const startCam=async swap=>{
-  if(busy)return false;busy=true;say('');const photo=S.kind==='photo';
+  if(busy||watching)return false;busy=true;say('');const photo=S.kind==='photo';session('auto');
   try{
     if(!photo)audio();
     if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(Error(),{name:'NotAllowedError'});
@@ -319,7 +339,7 @@ const startCam=async swap=>{
       const video={facingMode:{ideal:face},...camSize()},audioQ={echoCancellation:false,noiseSuppression:false,autoGainControl:true};let st;
       try{st=await navigator.mediaDevices.getUserMedia({...(needV&&{video}),...(needA&&{audio:audioQ})})}
       catch(e){if(!needA)throw e;noMic=true;if(needV)st=await navigator.mediaDevices.getUserMedia({video})}
-      if(asleep){st?.getTracks().forEach(t=>t.stop());back=true;return false}
+      if(asleep||watching){st?.getTracks().forEach(t=>t.stop());if(watching)camBack=true;else back=true;return false}
       if(st?.getVideoTracks().length)camS=new MediaStream(st.getVideoTracks());
       if(st?.getAudioTracks().length){micS=new MediaStream(st.getAudioTracks());micN?.disconnect();micN=ac.createMediaStreamSource(micS);micN.connect(A.inp)}
     }
@@ -352,7 +372,7 @@ const lampUI=()=>{
    Кассета рассчитана на 30 минут в режиме SP. LP идёт вдвое медленнее, EP втрое,
    поэтому на ту же плёнку влезает час или полтора, зато картинка хуже. */
 const LEN=1800,SHOT=5; /* SHOT: сколько секунд показывать фото из первой версии */
-const RATE={SP:1,LP:.5,EP:1/3},BITS={SP:5e6,LP:2.8e6,EP:1.9e6};
+const RATE={SP:1,LP:.5,EP:1/3},BITS=5e6; /* LP и EP остались у старых сцен */
 let tapes=[],clips=[];
 const cur=()=>tapes.find(t=>t.id===S.cur&&!t.done);
 /* фотоплёнки и снимки лежат отдельно от кассет и сцен */
@@ -406,10 +426,10 @@ const recStart=()=>{
   if(!window.MediaRecorder||!cv.captureStream){say('Этот браузер не умеет записывать видео. Нужен Safari на iOS 15 или новее.');return false}
   audio();
   const st=new MediaStream([...cv.captureStream(25).getVideoTracks(),...A.out.stream.getAudioTracks()]);
-  const type=TYPES.find(t=>MediaRecorder.isTypeSupported(t))||'',opt={videoBitsPerSecond:BITS[S.mode],audioBitsPerSecond:128000,videoKeyFrameIntervalDuration:2000};
+  const type=TYPES.find(t=>MediaRecorder.isTypeSupported(t))||'',opt={videoBitsPerSecond:BITS,audioBitsPerSecond:128000,videoKeyFrameIntervalDuration:2000};
   try{mr=new MediaRecorder(st,{mimeType:type||undefined,...opt})}catch{mr=new MediaRecorder(st,opt)}
-  const id=Date.now(),me=mr;let n=0,queue=[],chain=Promise.resolve(),spare=[];recRate=RATE[S.mode];strips=[];stripT=0;
-  render();const clip={id,tape:tape.id,kind:'video',at:id,mode:S.mode,thumb:thumb(),sec:0,type:(me.mimeType||type||'video/mp4').split(';')[0]};
+  const id=Date.now(),me=mr;let n=0,queue=[],chain=Promise.resolve(),spare=[];recRate=1;strips=[];stripT=0;
+  render();const clip={id,tape:tape.id,kind:'video',at:id,mode:'SP',thumb:thumb(),sec:0,type:(me.mimeType||type||'video/mp4').split(';')[0]};
   /* каждые несколько секунд кусок сразу уходит на склад: если телефон уснёт, снятое не пропадёт */
   const flush=()=>{
     if(!queue.length)return;const b=new Blob(queue),i=n++,sec=(performance.now()-t0)/1000,fr=strips.filter(o=>o.b);queue=[];strips=strips.filter(o=>!o.b);
@@ -446,14 +466,14 @@ const lcdFilm=()=>{const f=film(),n=f?f.size-f.used:0,k=f?f.id+n:'';if(k===lcd)r
 const reels=(x=0)=>{
   if(isP()){lcdFilm();return 0}
   const t=cur(),u=(t?.used||0)+x,q=Math.min(1,u/LEN);for(const[a,b]of[['ra',2116-q*1540],['rb',576+q*1540]]){$(a).setAttribute('r',Math.sqrt(b));$(a).nextElementSibling.style.setProperty('--'+a,Math.sqrt(b)+'px')}
-  const a=hms(u),b=t?'-'+ms((LEN-u)/RATE[S.mode]):'--:--';if(a+b!==lcd){lcd=a+b;$('count').textContent=a;$('num').textContent=b}
+  const a=hms(u),b=t?'-'+ms(LEN-u):'--:--';if(a+b!==lcd){lcd=a+b;$('count').textContent=a;$('num').textContent=b}
   return LEN-u;
 };
 const tick=()=>{
   if(isP()){zoomOsd();return}
   const live=mr?(performance.now()-t0)/1000:0,left=reels(live*recRate);
-  const top=S.mode+(cur()&&left<120?(frameN%24<14?' END':'    '):'');
-  if(top!==shown){$('tr').textContent=shown=top;$('lm').textContent=S.mode}
+  const top='SP'+(cur()&&left<120?(frameN%24<14?' END':'    '):'');
+  if(top!==shown){$('tr').textContent=shown=top}
   zoomOsd();
   if(mr){const c=hms(live).replace(/^0:/,'');if($('clock').textContent!==c)$('clock').textContent=c;if(left<=0)recStop()}
 };
@@ -468,8 +488,8 @@ $('rec').addEventListener('click',()=>buzz('heavy'));
 for(const n of['p-key-dn','p-key-on','v-key-dn','p-rec-dn','v-rec-dn','p-flip-dn','v-flip-dn','v-led-on','p-bezel','p-door','p-key','p-rec','p-well','p-rock','p-flip','p-lamp','p-name'])new Image().src='skin/'+n+'.webp';
 const seg=(id,key,fn)=>{const r=()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));$(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(mr)return say('Сначала останови запись.',2500);S[key]=v;keep();r();fn?.()};r()};
 addEventListener('resize',()=>eyeKey='');
-const note=()=>{$('modeNote').textContent=MODES[S.mode].note;tone();reels()};
-seg('mode','mode',note);seg('date','date');seg('leaks','leaks');seg('mirror','mirror');seg('fmt','fmt',()=>size(S.fmt));
+const note=()=>{tone();reels()};
+seg('date','date');seg('leaks','leaks');seg('mirror','mirror');
 const wv=()=>{$('wearV').textContent=S.wear+'%';tone()};
 $('wear').value=S.wear;$('wear').oninput=e=>{S.wear=+e.target.value;wv();keep()};
 $('turn').onclick=()=>{S.rot=(S.rot+1)%4;keep();if(src.kind!=='cam')say('Поворот сработает, когда включишь камеру.',3000)};
@@ -521,30 +541,32 @@ const racks=()=>{
   const ph=isP(),R=$('racks');
   if(R.dataset.k!==S.kind){R.dataset.k=S.kind;R.replaceChildren(...(ph?Object.keys(Film.stocks):Art.looks).map(l=>{const b=document.createElement('button');b.className='boxy'+(ph?' can':'');b.dataset.id=l;b.setAttribute('aria-label',stock(l).name);b.append(ph?Art.can(l):Art.front(l));b.onclick=()=>{buzz('light');choose(l)};return b}));R.scrollLeft=0}
   R.querySelectorAll('.boxy').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===pick))};
-const choose=id=>{pick=id;look(id);racks();const q=stock(id);mito(q.mood,q.name,q.say);$('racks').querySelector(`[data-id=${id}]`).scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});acts(['Назад',menu,'alt'],['Взять эту плёнку',naming])};
+const choose=id=>{pick=id;look(id);racks();const q=stock(id);mito(q.mood,q.name,q.say);$('racks').querySelector(`[data-id=${id}]`).scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});acts(['Сменить камеру',menu,'alt'],['Взять эту плёнку',isP()?naming:shaping])};
 /* видео или фото: меняем корпус, видоискатель и размер кадра у камеры */
 const setKind=k=>{
   S.kind=k;keep();const ph=k==='photo';document.body.classList.toggle('photo',ph);
-  $('sys').textContent=ph?'35 мм':'PAL 25 к/с';$('shelf').firstChild.textContent=ph?'Полка':'Смотреть';$('reel').firstChild.textContent=ph?'Плёнка':'Кассета';$('tr').hidden=ph;
+  $('kind').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k));$('shelf').firstChild.textContent=ph?'Полка':'Смотреть';$('reel').firstChild.textContent=ph?'Плёнка':'Кассета';$('tr').hidden=ph;
   $('rec').setAttribute('aria-label',ph?'Снять кадр':'Запись');$('title').setAttribute('aria-label',ph?'Подпись на плёнке':'Подпись на кассете');
   if(lampOn){setTorch(false).catch(()=>{});lampOn=false}lcd=shown='';eyeKey='';refit();lampUI();insert(item());paint();
 };
 const paint=()=>{const ph=isP();document.querySelector('meta[name=theme-color]').content=ph?'#1d1d20':'#3c3c3f';try{tg?.setHeaderColor(ph?'#1d1d20':'#48484b');tg?.setBackgroundColor(ph?'#1d1d20':'#2c2c2f')}catch{}};
 const toChrome=()=>{const u=location.origin+location.pathname;try{tg.openLink(u,{try_browser:'chrome'})}catch{open(u,'_blank')}};
+/* большая карточка: картинка, название, подпись */
+const card=(k,name,art,note,fn)=>{const b=document.createElement('button');b.dataset.k=k;const a=document.createElement('div');a.className='art';a.append(...[art].flat());const n=document.createElement('b'),e=document.createElement('em');n.textContent=name;e.textContent=note;b.append(a,n,e);b.onclick=()=>{buzz('light');fn(k)};return b};
 /* ---- главный экран: видео или фото ---- */
 const menu=()=>{
   if(mr)return say('Сначала останови запись.',2500);if(snapping)return;
   say('');document.body.classList.add('shop');$('gate').hidden=true;$('out').hidden=!(src.kind==='cam'&&item());view('start');
   const v=cur(),f=film(),soon='Новая 1 '+MONA[nextGift().getMonth()],first=!tapes.length&&!films.length;
-  const card=(k,name,art,note)=>{const b=document.createElement('button');b.dataset.k=k;const a=document.createElement('div');a.className='art';a.append(art);const n=document.createElement('b'),e=document.createElement('em');n.textContent=name;e.textContent=note;b.append(a,n,e);b.onclick=()=>{buzz('light');setKind(k);shop()};return b};
+  const open=k=>{setKind(k);shop()};
   $('start').replaceChildren(
-    card('video','Видео',Art.front(v?v.look:'home',v?{title:v.title,img:v.pic}:{}),v?roomFor(v):S.month!==month()||S.cv?'Кассета ждёт тебя':soon),
-    card('photo','Фото',Art.can(f?f.look:'sun',f?{title:f.title}:{}),f?'Осталось '+frames(f.size-f.used):S.fmonth!==month()||S.cp?'Плёнка ждёт тебя':soon));
+    card('video','Видео',Art.front(v?v.look:'home',v?{title:v.title,img:v.pic}:{}),v?roomFor(v):S.month!==month()||S.cv?'Кассета ждёт тебя':soon,open),
+    card('photo','Фото',Art.can(f?f.look:'sun',f?{title:f.title}:{}),f?'Осталось '+frames(f.size-f.used):S.fmonth!==month()||S.cp?'Плёнка ждёт тебя':soon,open));
   mito(first?'hi':'wink',first?'Привет, я Мито!':'Что снимаем?',inTgDroid()?'Видео или фото? А в Chrome камера спросит разрешение всего один раз.':first?'Раз в месяц дарю кассету и фотоплёнку. Что снимаем сегодня?':'Видео на кассету или фото на плёнку?');
-  acts(...(tapes.some(t=>t.done)||films.some(t=>t.done)?[['Полка',room,'alt']]:[]),...(inTgDroid()?[['Открыть в Chrome',toChrome,'alt']]:[]));
+  acts(...(tapes.some(t=>t.done)||films.some(t=>t.done)?[['Полка',room,'alt']]:[]),...(inTgDroid()?[['Открыть в Chrome',toChrome,'alt']]:[]),...(first||window.claude||S.inv===month()?[]:[['Позвать друга',()=>inviteView(menu),'alt']]));
 };
 /* сколько видео ещё поместится: «осталось 24:10» похоже на обратный отсчёт */
-const roomFor=t=>{const q=Math.max(0,LEN-t.used)/RATE[S.mode];return'Ещё влезет '+(q<60?Math.round(q)+' с':Math.floor(q/60)+' мин')};
+const roomFor=t=>{const q=Math.max(0,LEN-t.used);return'Ещё влезет '+(q<60?Math.round(q)+' с':Math.floor(q/60)+' мин')};
 /* плёнки сверх подарка: купленные за звёзды или полученные по паролю. Тратятся только после месячного подарка */
 const ck2=()=>isP()?'cp':'cv';
 const extra=()=>S[ck2()]|0;
@@ -558,21 +580,38 @@ const shop=()=>{
   waiting();
 };
 const gift=()=>{
-  pick='';view('racks');racks();acts(['Назад',menu,'alt'],['Выбери плёнку']);
+  pick='';view('racks');racks();acts(['Сменить камеру',menu,'alt'],['Выбери плёнку']);
   const m=MON[new Date().getMonth()];
   if(gifted()===month())return mito('love',isP()?'Ещё одна фотоплёнка':'Ещё одна кассета',(extra()>1?`Их у тебя ${extra()}. `:'')+(isP()?`На ней ${Film.SIZE} кадров. Выбирай.`:'В неё влезет 30 минут видео. Выбирай.'));
   if(isP())mito('hi',films.length?m+' пришёл!':'Фотоплёнка в подарок',`На ней ${Film.SIZE} кадров. Снимай, когда захочется, а что вышло, увидишь после проявки.`);
   else if(tapes.length)mito('hi',m+' пришёл!','Держи новую кассету. В неё влезет 30 минут видео, снимай понемногу в любой день.');
   else mito('hi','Кассета в подарок','В неё влезет 30 минут видео. Снимай понемногу, в любой день.');
 };
+/* формат выбираем отдельно от имени: у кассеты он один навсегда */
+const SHAPES={'4:3':['Горизонтально','горизонтально'],'3:4':['Вертикально','вертикально']};
+const shapeArt=f=>{
+  const tall=f==='3:4',c=document.createElement('canvas'),w=c.width=tall?240:320,h=c.height=tall?320:240,x=c.getContext('2d'),m=12;
+  x.fillStyle='#17171c';x.beginPath();x.roundRect(0,0,w,h,20);x.fill();x.beginPath();x.roundRect(m,m,w-m*2,h-m*2,10);x.clip();
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5db4e8');g.addColorStop(1,'#ffe9b0');x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.fillStyle='#ffb80f';x.beginPath();x.arc(w*.66,h*.42,30,0,7);x.fill();
+  x.fillStyle='#4f9a52';x.beginPath();x.ellipse(w*.18,h*1.02,w*.62,h*.36,0,0,7);x.fill();x.fillStyle='#2f7a45';x.beginPath();x.ellipse(w*.9,h*1.06,w*.66,h*.32,0,0,7);x.fill();
+  x.fillStyle='#e5402f';x.beginPath();x.arc(36,38,9,0,7);x.fill();return c;
+};
+let shape='';
+const shaping=()=>{
+  view('start');state='shape';
+  const draw=()=>{$('start').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===shape));acts(['Назад',()=>{shape='';view('racks');choose(pick)},'alt'],shape?['Дальше',naming]:['Выбери формат'])};
+  $('start').replaceChildren(...Object.keys(SHAPES).map(f=>card(f,SHAPES[f][0],shapeArt(f),f,k=>{shape=S.fmt=k;keep();size(k);draw()})));
+  mito('cool','Как будем снимать?','Вся кассета будет в одном формате, потом его не поменять.');draw();
+};
 const naming=()=>{
   view('sign');const d=new Date();$('name').value=MON[d.getMonth()]+' '+d.getFullYear();
-  mito('wink','Как назовём?',isP()?'Имя останется на альбоме и на полке.':'Имя останется на коробке и на полке.');
-  acts(['Назад',()=>{view('racks');choose(pick)},'alt'],['Зарядить',take]);
+  mito('wink','Как назовём?',isP()?'Имя останется на альбоме и на полке.':`Снимаем ${SHAPES[S.fmt][1]}. Имя останется на коробке и на полке.`);
+  acts(['Назад',()=>{if(!isP())return shaping();view('racks');choose(pick)},'alt'],['Зарядить',take]);
 };
 $('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 const take=async()=>{
-  const title=$('name').value.trim()||MON[new Date().getMonth()],now=Date.now();let t;
+  const title=$('name').value.trim()||MON[new Date().getMonth()],now=Date.now();let t;shape='';
   if(isP()){t={id:'f'+now,kind:'film',look:pick,title,born:now,size:Film.SIZE,used:0,done:0,dev:0};films.push(t);S.film=t.id}
   else{t={id:'t'+now,look:pick,title,fmt:S.fmt,born:now,used:0,done:0,cover:null};tapes.push(t);S.cur=t.id}
   if(gifted()!==month())setGift(month());else if(extra()){S[ck2()]--;t.extra=1;keep()}
@@ -581,7 +620,7 @@ const take=async()=>{
 };
 const insert=t=>{
   document.body.classList.toggle('empty',!t);$('title').value=t?.title||'';
-  if(t){look(t.look);if(t.kind!=='film'){S.fmt=t.fmt;size(t.fmt);$('fmt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===t.fmt))}}
+  if(t){look(t.look);if(t.kind!=='film'){S.fmt=t.fmt;size(t.fmt)}}
   reels()};
 const leave=async()=>{
   const t=item();if(t)look(t.look);document.body.classList.remove('shop');eyeKey='';
@@ -592,12 +631,12 @@ const loaded=t=>{
   insert(t);view('now');const ph=isP(),n=ph?t.used:of(t).length,all=ph?t.size:LEN;
   const d=document.createElement('div');d.innerHTML='<strong></strong><em></em><u><i></i></u><span></span>';
   d.querySelector('strong').textContent=t.title;d.querySelector('em').textContent=ph?'Осталось '+frames(t.size-t.used):roomFor(t);d.querySelector('i').style.width=Math.max(2,t.used/all*100)+'%';
-  d.querySelector('span').textContent=ph?`«${stock(t.look).name}», ISO ${stock(t.look).iso}`:`${n?word(n,'сцена','сцены','сцен')+' на ленте':'Лента чистая'}. Режим ${S.mode}.`;
+  d.querySelector('span').textContent=ph?`«${stock(t.look).name}», ISO ${stock(t.look).iso}`:`${n?word(n,'сцена','сцены','сцен')+' на ленте':'Лента чистая'}`;
   const a=ph?Art.can(t.look,{title:t.title}):Art.front(t.look,{title:t.title,img:t.pic});if(ph)a.className='can';$('now').replaceChildren(a,d);
   const on=src.kind==='cam';
   if(ph)mito(on?'wink':'hi',on?'Плёнка на месте':'С возвращением!',n?'Подглядеть нельзя. Снимки увидишь, когда проявим.':'Целься не спеша: кадров мало, а переснять нельзя.');
   else mito(on?'wink':'hi',on?'Кассета на месте':'С возвращением!',n?'Пишем дальше, сцена за сценой. Переснять нельзя, и в этом вся прелесть.':'В кассету влезет 30 минут видео. Снимай понемногу, в любой день.');
-  acts(['Назад',menu,'alt'],[n?'Вытащить':'Другую',()=>n?eject(t):undo(t),'alt'],['Снимать',leave]);
+  acts(['Сменить камеру',menu,'alt'],[n?'Вытащить':'Другую',()=>n?eject(t):undo(t),'alt'],['Снимать',leave]);
 };
 const undo=async t=>{if(isP()){films=films.filter(x=>x!==t);S.film=''}else{tapes=tapes.filter(x=>x!==t);S.cur=''}io('tapes',s=>s.delete(t.id));if(t.extra){S[ck2()]=extra()+1;keep()}else setGift('');shop()};
 const eject=t=>{
@@ -616,7 +655,37 @@ const waiting=()=>{
   $('leaf').querySelector('b').textContent=MON[g.getMonth()];$('leaf').querySelector('span').textContent='1';
   $('wait').querySelector('p').textContent=`До новой плёнки ${word(n,'день','дня','дней')}. Самое время пересмотреть то, что уже снято.`;
   mito('sleep',ph?'Кадры кончились':'Плёнки кончились',`Следующую подарю 1 ${MONA[g.getMonth()]}.`);
-  acts(['Назад',menu,'alt'],...(all.length?[['Полка',room,'alt']]:[]),...(window.claude?[]:[['Купить ещё',buyView]]));
+  acts(['Сменить камеру',menu,'alt'],...(all.length?[['Полка',room,'alt']]:[]),...(window.claude?[]:[['Ещё одну',moreView]]));
+};
+/* ---- ещё одна плёнка в том же месяце: за друга или за звёзды ---- */
+const moreView=()=>{
+  const ph=isP(),used=S.inv===month(),pic=l=>ph?Art.can(l):Art.front(l);view('start');state='more';
+  $('start').replaceChildren(
+    card('friend','Позвать друга',ph?[pic('sun'),pic('neon')]:[pic('beach'),pic('night')],used?'Снова 1 '+MONA[nextGift().getMonth()]:'Обоим по плёнке',()=>inviteView(moreView)),
+    card('buy','Купить',pic(ph?'late':'home'),'250 звёзд',buyView));
+  $('start').firstChild.firstChild.classList.add('two');
+  mito('hi','Хочешь ещё одну?','Позови друга, и я подарю по плёнке вам обоим. Или купи.');
+  acts(['Назад',waiting,'alt']);
+};
+/* Раз в месяц и только за нового друга: это проверяет бот, он же присылает обоим кнопки с подарком */
+const inviteView=back=>{
+  const ph=isP();view('now');state='friend';
+  const art=ph?Art.can('sun'):Art.front('beach',{title:'Для друга'});if(ph)art.className='can';
+  const d=document.createElement('div');d.innerHTML='<strong>Вам обоим</strong><em>по плёнке</em><span>Раз в месяц, только за нового друга</span>';$('now').replaceChildren(art,d);
+  if(S.inv===month()){mito('wink','Подарок уже у тебя',`Следующего друга зови 1 ${MONA[nextGift().getMonth()]}.`);return acts(['Назад',back,'alt'])}
+  mito('love','Позови друга','Отправь ему ссылку. Он нажмёт «Старт», и бот пришлёт подарок вам обоим.');
+  acts(['Назад',back,'alt'],['Отправить ссылку',()=>sendLink(back)]);
+};
+const sendLink=back=>{
+  const u=tg?.initDataUnsafe?.user,chat=`https://t.me/${BOT}?start=`,e=encodeURIComponent;
+  const go=()=>{try{
+    if(u?.id)tg.openTelegramLink(`https://t.me/share/url?url=${e(chat+'i_'+u.id.toString(36))}&text=${e('Это MeetoCam, камера, которая снимает как на VHS и на фотоплёнку. Приходи по ссылке, и нам обоим подарят ещё по плёнке.')}`);
+    else if(tg)tg.openTelegramLink(chat+'invite');else open(chat+'invite_web','_blank');
+  }catch{}};
+  /* без разрешения писать бот не сможет прислать подарок */
+  if(u?.id&&!u.allows_write_to_pm)try{tg.requestWriteAccess(go)}catch{go()}else go();
+  mito('love','Жду твоего друга','Когда он придёт, подарок будет в чате с ботом.');
+  acts(['Назад',back,'alt'],['Отправить ещё раз',()=>sendLink(back)]);
 };
 /* ---- ещё одна плёнка за звёзды ----
    Ссылки на оплату лежат в shop.json. Если их там нет или открыт обычный браузер, покупка идёт в чате с ботом.
@@ -651,6 +720,12 @@ const claim=q=>{
   const b=l.find(b=>!b.c&&b.k===k&&Math.abs(b.at/1000-at)<900);if(b){b.c=code;keep();return'old'}
   credit(k,code);return k;
 };
+/* подарок за друга: вид плёнки и код. У пригласившего код с месяцем, у нового друга без него */
+const claimGift=q=>{
+  const[k,code]=String(q).split('.'),m=/^(?:new_[0-9a-z]+|inv_[0-9a-z]+_(\d{4})(\d\d))$/.exec(code||'');if(!/^(video|photo)$/.test(k)||!m)return'';
+  if((S.buys||[]).some(b=>b.c===code))return'old';
+  if(m[1])S.inv=m[1]+'-'+m[2];credit(k,code);return k;
+};
 /* ---- секрет: семь раз щёлкнуть Мито по носу, и он спросит пароль ----
    Самого пароля тут нет, только его отпечаток */
 const PASS='3342b4908ab293611570d7f7f42b00b8c6b30ccc9e66ef29435f0411f13c90fc';let miss=0;
@@ -670,13 +745,19 @@ $('word').onkeydown=e=>{if(e.key==='Enter')tryPass()};
 $('mi').onclick=()=>{buzz('light');taps++;clearTimeout($('mi').t);$('mi').t=setTimeout(()=>taps=0,2500);if(taps>=7&&state==='wait'){taps=0;askPass()}};
 $('out').onclick=leave;
 $('reel').onclick=$('win').onclick=shop;
+/* переключатель под экраном виден всегда: сразу другая камера, а если в ней нет плёнки, то прилавок */
+$('kind').onclick=e=>{
+  const k=e.target.dataset.v;if(!k||k===S.kind)return;
+  if(mr)return say('Сначала останови запись.',2500);if(snapping||busy)return;
+  buzz('heavy');const open=document.body.classList.contains('shop');setKind(k);open||!item()?shop():leave();
+};
 
 /* ---------- полка ---------- */
 const meta=t=>{const c=of(t),v=c.filter(x=>x.kind==='video').length,p=c.length-v,sec=c.reduce((a,x)=>a+x.sec,0);return{c,v,p,sec}};
 const facts=t=>{const m=meta(t),a=day(m.c[0]?.at||t.born),b=day(t.done||Date.now());return['Снято: '+(a===b?a:a+' – '+b),[m.v&&word(m.v,'сцена','сцены','сцен'),m.p&&word(m.p,'фото','фото','фото'),hms(m.sec).replace(/^0:/,'')].filter(Boolean).join(', '),`Плёнка «${TAPES[t.look].name}»`]};
 const art=t=>({look:t.look,title:t.title,fmt:t.fmt,mito:face2.hi.naturalWidth?face2.hi:null});
 const room=()=>{
-  if(mr||snapping)return;document.body.classList.add('home');
+  if(mr||snapping)return;document.body.classList.add('home');rest();
   const list=[...tapes,...films].filter(t=>t.done).sort((a,b)=>a.done-b.done),nt=list.filter(t=>t.kind!=='film').length,nf=list.length-nt;
   $('cnt').textContent=[nt&&word(nt,'кассета','кассеты','кассет'),nf&&word(nf,'плёнка','плёнки','плёнок')].filter(Boolean).join(', ');
   const el=list.map(t=>{const b=document.createElement('button'),f=t.kind==='film';
@@ -687,7 +768,7 @@ const room=()=>{
   if(!list.length){const p=document.createElement('p');p.textContent='Пока пусто. Сюда встанут отснятые кассеты и альбомы с фотографиями.';el.push(p)}
   $('rows').replaceChildren(...el,i);
 };
-$('roomx').onclick=()=>{document.body.classList.remove('home');if(document.body.classList.contains('shop')){if(state==='start')menu()}else if(!item())shop();else if(src.kind==='cam')feed.play().catch(()=>{})};
+$('roomx').onclick=()=>{document.body.classList.remove('home');if(document.body.classList.contains('shop')){if(state==='start')menu()}else if(!item())shop();unrest()};
 
 /* ---------- фотоаппарат ----------
    Кадр сохраняется таким, каким его увидела камера, и никому не показывается.
@@ -747,7 +828,7 @@ const picture=async b=>{const i=new Image(),u=URL.createObjectURL(b);i.src=u;awa
 const mini=(c,l=420)=>{const k=l/Math.max(c.width,c.height),e=document.createElement('canvas');e.width=Math.round(c.width*k);e.height=Math.round(c.height*k);const g=e.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,0,0,e.width,e.height);return e.toDataURL('image/jpeg',.82)};
 const close=id=>$(id).classList.remove('open');
 const lab=(f,full)=>{
-  roll=f;const n=shotsOf(f).filter(c=>!c.dev).length,c=Art.can(f.look,{title:f.title});c.className='can';
+  rest();roll=f;const n=shotsOf(f).filter(c=>!c.dev).length,c=Art.can(f.look,{title:f.title});c.className='can';
   $('dt').textContent=f.title;$('bath').replaceChildren(c);$('rope').replaceChildren();$('dbar').hidden=true;
   $('dinfo').textContent=n?(full?'Плёнка кончилась! ':'')+`${frames(n)} ${n%10===1&&n%100!==11?'ждёт':'ждут'} проявки. Никто их ещё не видел, даже ты.`:'На этой плёнке пусто.';
   buttons('dact',n?[['Позже',()=>$('darkx').click(),'alt'],['Проявить',()=>soak(f)]]:[['Выбросить',()=>trash(f)]]);$('dark').classList.add('open');
@@ -780,7 +861,7 @@ const trash=async f=>{for(const c of shotsOf(f))await dropClip(c);shots=shots.fi
 
 /* ---------- альбом ---------- */
 const album=f=>{
-  roll=f;const l=shotsOf(f).filter(c=>c.dev);$('at').textContent=f.title;$('ainfo').textContent=`${frames(l.length)}, плёнка «${stock(f.look).name}», ISO ${stock(f.look).iso}`;
+  rest();roll=f;const l=shotsOf(f).filter(c=>c.dev);$('at').textContent=f.title;$('ainfo').textContent=`${frames(l.length)}, плёнка «${stock(f.look).name}», ISO ${stock(f.look).iso}`;
   $('prints').replaceChildren(...l.map((c,i)=>{const b=document.createElement('button'),q=new Image();q.src=c.thumb;q.alt='Кадр '+c.no;q.loading='lazy';q.style.aspectRatio=c.w+'/'+c.h;b.style.setProperty('--a',(Math.sin(c.seed)*2.2).toFixed(2)+'deg');b.append(q);b.onclick=()=>{buzz('light');big(i)};return b}));
   let armed=false;buttons('aact',[['Выбросить',()=>{if(armed)return trash(f);armed=true;const b=$('aact').firstChild;b.textContent='Точно?';b.className='bad'},'alt'],...(l.length?[['Сохранить все',async()=>{const a=[];for(const c of l)a.push(await shotFile(f,c));share(a,$('ainfo'),'Сохранено. Альбом остаётся на полке.')}]]:[])]);
   $('album').classList.add('open');
@@ -913,12 +994,12 @@ const share=async(files,i,done='Сохранено. Кассета остаёт�
 const saveAll=()=>share(digi,$('info'));
 
 /* ---------- телевизор с видиком ----------
-   Сцены идут подряд, как на ленте. По ленте нельзя прыгнуть, её можно только перемотать:
-   палец на шкале или на кнопке крутит плёнку туда, а на экране бежит картинка с полосами.
+   Сцены идут подряд, как на ленте. По ленте нельзя прыгнуть, её можно только перемотать кнопками,
+   а на экране в это время бежит картинка с полосами. Шкала лишь показывает, где мы.
    При перемотке сам ролик не трогаем: картинку берём из ленты кадров, поэтому она видна всегда. */
 const tv=(()=>{
-  const v=$('vid'),im=$('pic'),fx=$('fx'),c2=fx.getContext('2d'),seek=$('seek'),pc=document.createElement('canvas'),pg=pc.getContext('2d');
-  let list=[],off=[],total=0,i=0,on=false,pt=0,pl=0,u='',name='',turnN=0,busy=false,wind=null,w=0,drag=false,settle=0,dark=0,tickT=0,osdT=0,ang=0,phase=0,fin=false,sess=0,ahead=null;
+  const v=$('vid'),im=$('pic'),fx=$('fx'),c2=fx.getContext('2d'),tape=$('seek'),pc=document.createElement('canvas'),pg=pc.getContext('2d');
+  let list=[],off=[],total=0,i=0,on=false,pt=0,pl=0,u='',name='',turnN=0,busy=false,wind=null,w=0,settle=0,dark=0,tickT=0,osdT=0,ang=0,phase=0,fin=false,sess=0,ahead=null;
   const PLAY='M7 4v16l13-8z',PAUSE='M6 5h4v14H6zM14 5h4v14h-4z';
   const ph=()=>list[i]?.kind==='photo';
   const show=(t,ms=1500)=>{$('vo').textContent=t;osdT=ms?performance.now()+ms:0};
@@ -1002,11 +1083,11 @@ const tv=(()=>{
       for(let y=0;y<bh;y+=4){const yy=Math.round(y0+y),e=Math.sin(Math.PI*(y+2)/bh);if(yy<0||yy>H-4)continue;c2.drawImage(pc,0,yy,W,4,dir*(6+34*e),yy,W,4);streaks(yy,4,.16+.5*e)}
     }
   };
-  /* перемотка: разгоняется, как настоящая, и притормаживает у цели */
-  const start=(dir,target=null)=>{
+  /* перемотка: разгоняется, как настоящая */
+  const start=dir=>{
     if(!list.length)return;
-    if(wind){wind.target=target;if(wind.dir!==dir){wind.dir=dir;wind.sp=3}}
-    else{w=fin?total:pos();fin=false;v.pause();pc.ok=false;wind={dir,target,sp:3};buzz('rigid')}
+    if(wind){if(wind.dir!==dir){wind.dir=dir;wind.sp=3}}
+    else{w=fin?total:pos();fin=false;v.pause();pc.ok=false;wind={dir,sp:3};buzz('rigid')}
     icon();
   };
   const stop=()=>{
@@ -1021,15 +1102,12 @@ const tv=(()=>{
     if(t-pl<(wind?30:on||busy?36:90))return requestAnimationFrame(loop2);requestAnimationFrame(loop2);
     const dt=Math.min(.12,(t-pl)/1000),now=performance.now();pl=t;
     if(wind){
-      const far=wind.target===null?1e9:Math.abs(wind.target-w),top=wind.target===null?Math.min(26,6+total/20):Math.min(60,6+total/12,3+far*.9);
-      wind.sp=Math.min(top,wind.sp+dt*(5+wind.sp*.7));
+      wind.sp=Math.min(26,6+total/20,wind.sp+dt*(5+wind.sp*.7));
       w=Math.max(0,Math.min(total,w+wind.dir*wind.sp*dt));phase+=wind.dir*dt*(.25+wind.sp*.018);
-      const hit=wind.target!==null&&(wind.dir>0?w>=wind.target:w<=wind.target);
-      if(hit)w=wind.target;
       fx.hidden=false;const n=at(w),seam=n&&Math.abs(w-off[n])<wind.sp*.03;seam?blank():draw(wind.sp,wind.dir,w);show((wind.dir>0?'FF ':'REW ')+'x'+Math.round(wind.sp),0);
       /* дрожь катушек: чем быстрее крутится, тем чаще щелчки */
       if(t-tickT>Math.max(LITE?70:42,120-wind.sp*4)){tickT=t;if(tg?.HapticFeedback)try{tg.HapticFeedback.selectionChanged()}catch{}else navigator.vibrate?.(7)}
-      if(hit||w<=0&&wind.dir<0||w>=total&&wind.dir>0)stop();
+      if(w<=0&&wind.dir<0||w>=total&&wind.dir>0)stop();
     }else{
       if(on&&ph()&&!busy){pt+=dt;if(pt>=list[i].sec)next()}
       if(settle&&(ready()||now>settle)&&now>settle-3800)settle=0;
@@ -1038,7 +1116,7 @@ const tv=(()=>{
       else{dark=0;fx.hidden=true}
       if(osdT&&now>osdT){$('vo').textContent='';osdT=0}
     }
-    const p=pos();$('pos').textContent=hms(p);if(!drag)seek.value=p/total*1000;
+    const p=pos();$('pos').textContent=hms(p);const pc100=total?p/total*100:0;tape.firstChild.style.width=pc100+'%';tape.setAttribute('aria-valuenow',Math.round(pc100));
     ang+=dt*(wind?wind.dir*(160+wind.sp*70):on?70:0);const q=total?p/total:0;
     for(const[a,b]of[['ta',1-q],['tb',q]]){const R=Math.sqrt(430+b*1500),e=$(a),w=e.nextElementSibling;e.setAttribute('r',R);w.style.setProperty('--'+a,R+'px');w.nextElementSibling.setAttribute('transform',`rotate(${-ang} 50 50)`)}
   };
@@ -1054,13 +1132,11 @@ const tv=(()=>{
     b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}t0=performance.now();was=wind?.dir===d;start(d)};
     b.onpointerup=b.onpointercancel=()=>{if(!t0)return;const long=performance.now()-t0>350;t0=0;if(long||was)stop()};
     b.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();wind?.dir===d?stop():start(d)}};b.oncontextmenu=e=>e.preventDefault()}
-  const aim=()=>{const g=seek.value/1000*total;if(Math.abs(g-pos())<.15)return;start(g>pos()?1:-1,g)};
-  seek.oninput=()=>{drag=true;aim()};seek.onchange=()=>{aim();drag=false};
-  $('tvx').onclick=()=>{on=false;wind=null;turnN++;sess++;busy=false;settle=dark=0;ahead=null;v.pause();if(u)URL.revokeObjectURL(u);u='';v.removeAttribute('src');v.load();for(const o of reel.values())for(const b of o.bm.values())b?.close?.();reel.clear();$('tv').classList.remove('open');if(src.kind==='cam')feed.play().catch(()=>{})};
+  $('tvx').onclick=()=>{on=false;wind=null;turnN++;sess++;busy=false;settle=dark=0;ahead=null;v.pause();if(u)URL.revokeObjectURL(u);u='';v.removeAttribute('src');v.load();for(const o of reel.values())for(const b of o.bm.values())b?.close?.();reel.clear();$('tv').classList.remove('open');unrest()};
   return{pause(){if($('tv').classList.contains('open')&&(on||wind)){if(wind)stop();on=false;v.pause();icon()}},open(t){
     list=of(t);if(!list.length)return;name=t.title;total=0;off=list.map(c=>{const o=total;total+=c.sec;return o});
     $('vt').textContent=name;const tall=t.fmt==='3:4';$('tube').style.aspectRatio=tall?'3/4':'4/3';pc.width=fx.width=tall?360:480;pc.height=fx.height=tall?480:360;pc.ok=false;blank();fx.hidden=false;
-    feed.pause();$('tv').classList.add('open');on=true;wind=null;fin=false;settle=0;icon();show('PLAY');
+    rest();$('tv').classList.add('open');v.muted=false;v.volume=1;on=true;wind=null;fin=false;settle=0;icon();show('PLAY');
     /* айфону нужно касание, чтобы потом играть самому: будим плеер прямо здесь */
     v.play().catch(()=>{});load(0).then(()=>{if(on&&!wind&&!ph()&&v.paused)run()});gather(++sess);pl=performance.now();requestAnimationFrame(loop2)}};
 })();
@@ -1070,12 +1146,12 @@ let asleep=false,back=false;
 const sleep=()=>{
   if(asleep)return;asleep=true;const mrLast=!!mr;recStop();tv.pause();
   if(src.kind==='cam'||busy){back=true;setSrc({kind:'off'})}
-  stopCam();stopMic();feed.srcObject=null;ck?.close().catch(()=>{});ck=null;
-  lampOn=false;lampUI();zHold=0;const old=ac;ac=null;A=null;setTimeout(()=>old?.close().catch(()=>{}),mrLast?400:0);
+  const old=quiet();setTimeout(()=>old?.close().catch(()=>{}),mrLast?400:0);
 };
 const awake=async()=>{
-  if(document.hidden||!asleep)return;asleep=false;
+  if(document.hidden||!asleep)return;asleep=false;catchUp();
   if(document.body.classList.contains('shop')&&state==='wait'&&(gifted()!==month()||extra()))shop();
+  if(back&&watching){back=false;camBack=true}
   if(back){back=false;while(busy)await new Promise(r=>setTimeout(r,80));if(!asleep)await startCam();if(document.body.classList.contains('shop')&&!asleep)$('out').hidden=!(src.kind==='cam'&&item())}
 };
 document.addEventListener('visibilitychange',()=>document.hidden?sleep():awake());
@@ -1105,7 +1181,7 @@ if(/tgWebApp/.test(location.hash)){
 
 
 /* ---------- старт ---------- */
-const got=(q=>q?claim(q):'')(new URLSearchParams(location.search).get('paid'));
+const Q=new URLSearchParams(location.search),gave=Q.get('gift')?claimGift(Q.get('gift')):'',got=Q.get('paid')?claim(Q.get('paid')):gave;
 note();wv();
 if(!gl)say('Видеоускорение выключено, эффект плёнки не заработает.',0);
 else{initGL();size(S.fmt);requestAnimationFrame(loop)}
@@ -1129,7 +1205,11 @@ else{initGL();size(S.fmt);requestAnimationFrame(loop)}
   for(const f of films)f.used=Math.max(f.used,shotsOf(f).length);
   const fullF=film();if(fullF&&fullF.used>=fullF.size){fullF.done=Date.now();S.film='';keep();await saveTape(fullF)}
   await Art.fonts();setKind(S.kind==='photo'?'photo':'video');menu();
-  if(got==='video'||got==='photo'){setKind(got);item()?mito('love','Плёнка твоя!','Достану её, когда кончится та, что уже стоит.'):shop()}
+  if(got==='video'||got==='photo'){
+    setKind(got);
+    if(item())mito('love','Плёнка твоя!','Достану её, когда кончится та, что уже стоит.');
+    else{const two=gifted()!==month();shop();if(two)mito('love',isP()?'Две фотоплёнки твои!':'Две кассеты твои!','Одна от меня за этот месяц, вторая сверх неё. Выбирай первую.')}
+  }else if(gave==='old')mito('wink','Подарок уже у тебя','Взять можно что-то одно: кассету или фотоплёнку.');
   /* старые сцены лежат файлами: перекладываем в байты, пока читаются */
   for(const x of clips)if(x.blob&&!x.n)try{const b=new Blob([await x.blob.arrayBuffer()],{type:x.blob.type});if(!b.size)continue;const n=await toParts(x,b);if(n){x.type=b.type||'video/mp4';x.n=n;const{blob,...o}=x;if(await putClip(o))delete x.blob;else x.n=0}}catch{}
 })();

@@ -2,6 +2,7 @@ import { api, kv } from 'sdk';
 
 // Ответы и касса бота MeetoCam для Telegram Serverless: @BotFather, бот, Serverless, Handlers, message.js
 // Рядом нужен второй файл, pre_checkout_query.js: без него оплата не пройдёт.
+// Бот помнит в kv номера знакомых аккаунтов, чтобы подарок за друга был только за новых и раз в месяц.
 // Касса закрыта, пока хозяин не напишет боту /kassa. Хозяином становится первый, кто это сделает.
 const SITE = 'https://vishnya69.github.io/meetocam/';
 const PRICE = 250;
@@ -9,6 +10,13 @@ const ITEMS = {
   video: { title: 'Ещё одна кассета', one: 'кассета', take: 'Забрать кассету', about: 'В неё влезет 30 минут видео.' },
   photo: { title: 'Ещё одна фотоплёнка', one: 'фотоплёнка', take: 'Забрать фотоплёнку', about: 'На ней 36 кадров.' },
 };
+
+const BOT = 'https://t.me/MeetoCam_bot';
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+// Месяц меняется в полночь по Москве
+const today = () => new Date(Date.now() + 3 * 36e5);
+const month = () => today().toISOString().slice(0, 7).replace('-', '');
+const nextMonth = () => MONTHS[(today().getUTCMonth() + 1) % 12];
 
 const clean = s => String(s || '').replace(/[&<>]/g, '');
 const openApp = { inline_keyboard: [[{ text: '📼 Открыть MeetoCam', web_app: { url: SITE } }]] };
@@ -19,7 +27,7 @@ const hello = name => `<b>Привет${name ? ', ' + name : ''}! Я Мито.</
 
 Каждый месяц я дарю кассету и фотоплёнку. В кассету влезает 30 минут видео, на плёнке 36 кадров. Снимай понемногу, в любой день, и только то, к чему захочешь вернуться.
 
-Плёнка уже ждёт тебя.`;
+Плёнка уже ждёт тебя. А если мало, позови друга: /invite`;
 
 const help = `<b>Как это работает</b>
 
@@ -28,9 +36,10 @@ const help = `<b>Как это работает</b>
 <b>3. Фото.</b> На плёнке 36 кадров. Что вышло, увидишь после проявки.
 <b>4. Полка.</b> Отснятое встаёт на полку. Кассету можно покрутить и посмотреть на старом телевизоре.
 <b>5. Сохранить.</b> Кассету можно оцифровать в один ролик, а фото сохранить из альбома.
-<b>6. Ещё одна.</b> Вторая плёнка в том же месяце стоит ${PRICE} ⭐. Дорого нарочно: вдруг лучше подождать?
+<b>6. Позвать друга.</b> Раз в месяц за нового друга дарю по плёнке вам обоим: /invite
+<b>7. Купить.</b> Ещё одна плёнка в том же месяце стоит ${PRICE} ⭐. Дорого нарочно: вдруг лучше подождать?
 
-Всё хранится в твоём телефоне. Сохрани отснятое, чтобы не потерять.
+Всё снятое хранится в твоём телефоне, ко мне оно не попадает. Сохрани его, чтобы не потерять. Я помню только номер твоего аккаунта в Телеграме, чтобы не дарить один подарок дважды.
 
 Вопросы по оплате: /paysupport`;
 
@@ -60,6 +69,13 @@ const claim = (payload, date, charge) => {
   const text = ITEMS[kind].take;
   return [web ? { text, url } : { text, web_app: { url } }];
 };
+
+// Подарок за друга: на выбор кассета или фотоплёнка. Код один на обе кнопки, поэтому взять можно что-то одно.
+const gift = (code, web) => ({ inline_keyboard: [['video', '📼 Кассету'], ['photo', '🎞 Фотоплёнку']].map(([kind, text]) => {
+  const url = `${SITE}?gift=${kind}.${code}`;
+  return web ? { text, url } : { text, web_app: { url } };
+}).map(b => [b]) });
+const share = (me, web) => `https://t.me/share/url?url=${encodeURIComponent(`${BOT}?start=i_${me.toString(36)}${web ? '_web' : ''}`)}&text=${encodeURIComponent('Это MeetoCam, камера, которая снимает как на VHS и на фотоплёнку. Приходи по ссылке, и нам обоим подарят ещё по плёнке.')}`;
 
 // Покупки человека Телеграм помнит сам, возвращённые не считаем
 const purchases = async user => {
@@ -101,13 +117,40 @@ export default async function (message) {
     return api.sendInvoice({ chat_id: message.chat.id, ...invoice(buy[1], buy[2]) });
   }
 
+  // Знакомимся. Новый тот, кто раньше ничего не писал боту
+  const fresh = await kv.add('u:' + me, 1).catch(() => false);
+
+  // Позвать друга
+  const call = text.match(/^\/(?:start )?invite(_web)?(?:@\w+)?$/);
+  if (call) {
+    const used = await kv.get(`inv:${me}:${month()}`);
+    if (used) return say(`В этом месяце друг по твоей ссылке уже пришёл. Если подарок ещё не у тебя, выбери его тут.\n\nСледующего друга зови 1 ${nextMonth()}.`, gift(`inv_${me.toString(36)}_${month()}`, used === 'web'));
+    return say('<b>Позови друга, и я подарю по плёнке вам обоим</b> 🎁\n\nОтправь ему ссылку. Когда он нажмёт «Старт», я напишу тебе, и ты выберешь кассету или фотоплёнку.\n\nРаз в месяц и только за того, кто ещё не знаком со мной.',
+      { inline_keyboard: [[{ text: 'Отправить ссылку', url: share(me, call[1]) }]] });
+  }
+
+  // Пришёл друг по ссылке
+  const came = text.match(/^\/start i_([0-9a-z]{1,13})(_web)?$/);
+  let after = null;
+  if (came) {
+    const host = parseInt(came[1], 36);
+    if (host === me) return say('Это твоя ссылка. Отправь её другу, и подарок придёт вам обоим.', { inline_keyboard: [[{ text: 'Отправить ссылку', url: share(me, came[2]) }]] });
+    if (!fresh) after = ['Подарок по ссылке только для новых друзей, а мы с тобой уже знакомы. Зато ты можешь позвать своего: /invite'];
+    else if (await kv.add(`inv:${host}:${month()}`, came[2] ? 'web' : 'app')) {
+      after = ['🎁 <b>И подарок от друга:</b> ещё одна плёнка сверх тех, что я дарю каждый месяц. Какую возьмёшь?', gift('new_' + me.toString(36))];
+      // Хозяин ссылки мог остановить бота: тогда он заберёт подарок командой /invite
+      await say(`🎁 <b>Твой друг пришёл по ссылке!</b> Вам обоим по плёнке. Какую возьмёшь?${came[2] ? '\n\nОткрой в том же браузере, где стоит твоя полка.' : ''}`, gift(`inv_${came[1]}_${month()}`, came[2]), host).catch(() => {});
+    } else after = ['Подарок по этой ссылке в этом месяце уже забрали. Но твои первые кассета и фотоплёнка ждут в камере.'];
+  }
+
   if (text.startsWith('/start') && text !== '/start kassa') {
     const caption = hello(clean(message.from.first_name).slice(0, 40));
     try {
-      return await api.sendPhoto({ chat_id: message.chat.id, photo: SITE + 'promo/hero.jpg?v=2', caption, parse_mode: 'HTML', reply_markup: openApp });
+      await api.sendPhoto({ chat_id: message.chat.id, photo: SITE + 'promo/hero.jpg?v=2', caption, parse_mode: 'HTML', reply_markup: openApp });
     } catch {
-      return say(caption, openApp);
+      await say(caption, openApp);
     }
+    return after && say(...after);
   }
   if (text.startsWith('/help')) return say(help, openApp);
   if (text.startsWith('/terms')) return say(terms);

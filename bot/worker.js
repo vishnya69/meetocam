@@ -1,9 +1,10 @@
 // Бот MeetoCam на Cloudflare Worker: встречает, показывает камеру и продаёт плёнки за звёзды.
 // Токен бота лежит только в секрете BOT_TOKEN. После установки один раз открой адрес Worker: бот сам себя настроит.
-// Ответы и касса общие с Telegram Serverless и лежат в папке serverless.
-import { api, listen, ownerIn, secretOf, use } from './sdk.js';
+// Ответы, касса и подарки за друзей общие с Telegram Serverless и лежат в папке serverless.
+import { api, kv, listen, ownerIn, secretOf, use } from './sdk.js';
 import onMessage from './serverless/message.js';
 import onCheckout from './serverless/pre_checkout_query.js';
+export { Store } from './store.js';
 
 const SITE = 'https://vishnya69.github.io/meetocam/';
 
@@ -19,11 +20,30 @@ const DESCRIPTION = `Привет, я Мито! 📼
 
 Снимай понемногу, в любой день. Готовое встанет на полку, и его захочется пересматривать.
 
-Ещё одна плёнка в том же месяце стоит 250 ⭐. Дорого нарочно: вдруг лучше подождать?
+Мало? Позови друга, подарю по плёнке вам обоим. Или купи за 250 ⭐, дорого нарочно.
 
 Жми кнопку внизу 👇`;
 
 const esc = s => String(s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+// Тексты в профиле бота. Когда меняешь их, увеличь TEXTS: бот обновит профиль сам при первом сообщении.
+const TEXTS = 2;
+const texts = [
+  ['Описание до нажатия «Старт»', () => api.setMyDescription({ description: DESCRIPTION })],
+  ['Коротко о боте', () => api.setMyShortDescription({ short_description: ABOUT })],
+  ['Команды', () => api.setMyCommands({ commands: [
+    { command: 'start', description: 'Открыть камеру' },
+    { command: 'invite', description: 'Позвать друга и получить плёнку' },
+    { command: 'help', description: 'Как это работает' },
+    { command: 'paysupport', description: 'Вопрос по оплате' },
+    { command: 'terms', description: 'Условия покупки' },
+  ] })],
+];
+let checked = false;
+const refresh = async () => {
+  if (checked) return; checked = true;
+  if (await kv.add('texts:' + TEXTS, 1)) for (const [, run] of texts) await run();
+};
 
 const setup = async () => {
   let me, owner;
@@ -37,14 +57,7 @@ const setup = async () => {
   };
   const steps = [
     ['Ответы и оплата', () => listen(owner)],
-    ['Описание до нажатия «Старт»', () => api.setMyDescription({ description: DESCRIPTION })],
-    ['Коротко о боте', () => api.setMyShortDescription({ short_description: ABOUT })],
-    ['Команды', () => api.setMyCommands({ commands: [
-      { command: 'start', description: 'Открыть камеру' },
-      { command: 'help', description: 'Как это работает' },
-      { command: 'paysupport', description: 'Вопрос по оплате' },
-      { command: 'terms', description: 'Условия покупки' },
-    ] })],
+    ...texts,
     ['Кнопка камеры у поля ввода', () => api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Камера', web_app: { url: SITE } } })],
     ['Аватар', photo],
   ];
@@ -63,7 +76,7 @@ ${me ? `<p>${owner ? 'Касса открыта.' : 'Остался один ш�
   { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } });
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!env.BOT_TOKEN) return page({ me: null, rows: [['Токен бота', 'Секрет BOT_TOKEN ещё не добавлен.']] });
     const secret = await secretOf(env);
@@ -75,6 +88,7 @@ export default {
         if (update.pre_checkout_query) await onCheckout(update.pre_checkout_query);
         else if (update.message) await onMessage(update.message);
       } catch (e) { console.error(e); }
+      ctx.waitUntil(refresh().catch(e => console.error(e)));
       return new Response('ok');
     }
     use(env, url.origin);

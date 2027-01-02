@@ -1,8 +1,7 @@
 // Замена телеграмному 'sdk', чтобы те же файлы из serverless работали на Cloudflare Worker.
-let token = '', origin = '', owner = null, secret = '';
-const asked = new Map();
+let token = '', origin = '', owner = null, secret = '', places = null;
 
-export const use = (env, from, who) => { token = env.BOT_TOKEN; origin = from; if (who !== undefined) owner = who; };
+export const use = (env, from, who) => { token = env.BOT_TOKEN; places = env.STORE; origin = from; if (who !== undefined) owner = who; };
 
 // По этому секрету узнаём, что стучится именно Телеграм
 export const secretOf = async env => {
@@ -21,21 +20,20 @@ const call = async (method, body = {}) => {
 };
 export const api = new Proxy({}, { get: (_, method) => body => call(method, body) });
 
-// Хозяина кассы негде хранить, кроме самого Телеграма: его номер живёт в адресе, на который приходят сообщения
+// Номер хозяина кассы живёт в адресе, на который Телеграм присылает сообщения
 export const ownerIn = url => { try { return +new URL(url).searchParams.get('o') || null; } catch { return null; } };
 export const listen = who => call('setWebhook', {
   url: `${origin}/hook${who ? '?o=' + who : ''}`, secret_token: secret, allowed_updates: ['message', 'pre_checkout_query'],
 });
 
+const remember = (method, ...a) => places.get(places.idFromName('all'))[method](...a);
 export const kv = {
-  get: async key => key === 'owner' ? owner : null,
-  add: async (key, value) => {
+  get: async key => key === 'owner' ? owner : remember('get', key),
+  add: async (key, value, { ttl } = {}) => {
+    if (key !== 'owner') return remember('add', key, value, ttl);
     const now = ownerIn((await call('getWebhookInfo')).url);
     if (now) { owner = now; return false; }
     await listen(value); owner = value; return true;
   },
-  incr: async (key, by, { ttl }) => {
-    const t = Date.now(), old = asked.get(key), n = old && old.till > t ? { ...old, n: old.n + by } : { n: by, till: t + ttl * 1000 };
-    asked.set(key, n); return n.n;
-  },
+  incr: async (key, by, { ttl } = {}) => remember('incr', key, by, ttl),
 };
