@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=19;
+const VER=20;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -13,7 +13,7 @@ const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
 const MODES={SP:{bw:1,add:0,hz:9500,note:'В кассету влезет 30 минут, самая чёткая запись'},LP:{bw:1.45,add:.1,hz:6800,note:'В кассету влезет час. Мутнее, цвет сильнее плывёт'},EP:{bw:2,add:.24,hz:4600,note:'В кассету влезет полтора часа. Почти каша, звук глухой'}};
-const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',face:'environment'};
+const S={mode:'SP',wear:35,date:'now',fmt:'4:3',rot:0,mirror:'on',month:'',cur:'',kind:'video',film:'',fmonth:'',flash:'on',leaks:'norm',cv:0,cp:0,buys:[],face:'environment'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(!MODES[S.mode])S.mode='SP';
 /* ---------- плёнки: у каждой своя картинка, звук и обложка ---------- */
@@ -516,7 +516,7 @@ const mito=(mood,head,text)=>{const i=$('mi'),u='mito/'+mood+'.webp';if(!i.src.e
 const look=id=>{if(TAPES[id]){T=TAPES[id];tone()}const r=document.documentElement.style;stock(id).line.forEach((c,i)=>r.setProperty('--s'+(i+1),c))};
 const buttons=(box,a)=>{$(box).hidden=!a.length;$(box).replaceChildren(...a.map(([t,fn,cl])=>{const b=document.createElement('button');b.textContent=t;if(cl)b.className=cl;if(fn)b.onclick=()=>{buzz('light');fn()};else b.disabled=true;return b}))};
 const acts=(...a)=>buttons('buy',a);
-const view=(id)=>{for(const n of['start','racks','sign','now','wait'])$(n).hidden=n!==id;state=id};
+const view=(id)=>{for(const n of['start','racks','sign','now','wait','pass'])$(n).hidden=n!==id;state=id};
 const racks=()=>{
   const ph=isP(),R=$('racks');
   if(R.dataset.k!==S.kind){R.dataset.k=S.kind;R.replaceChildren(...(ph?Object.keys(Film.stocks):Art.looks).map(l=>{const b=document.createElement('button');b.className='boxy'+(ph?' can':'');b.dataset.id=l;b.setAttribute('aria-label',stock(l).name);b.append(ph?Art.can(l):Art.front(l));b.onclick=()=>{buzz('light');choose(l)};return b}));R.scrollLeft=0}
@@ -538,25 +538,29 @@ const menu=()=>{
   const v=cur(),f=film(),soon='Новая 1 '+MONA[nextGift().getMonth()],first=!tapes.length&&!films.length;
   const card=(k,name,art,note)=>{const b=document.createElement('button');b.dataset.k=k;const a=document.createElement('div');a.className='art';a.append(art);const n=document.createElement('b'),e=document.createElement('em');n.textContent=name;e.textContent=note;b.append(a,n,e);b.onclick=()=>{buzz('light');setKind(k);shop()};return b};
   $('start').replaceChildren(
-    card('video','Видео',Art.front(v?v.look:'home',v?{title:v.title,img:v.pic}:{}),v?roomFor(v):S.month!==month()?'Кассета ждёт тебя':soon),
-    card('photo','Фото',Art.can(f?f.look:'sun',f?{title:f.title}:{}),f?'Осталось '+frames(f.size-f.used):S.fmonth!==month()?'Плёнка ждёт тебя':soon));
+    card('video','Видео',Art.front(v?v.look:'home',v?{title:v.title,img:v.pic}:{}),v?roomFor(v):S.month!==month()||S.cv?'Кассета ждёт тебя':soon),
+    card('photo','Фото',Art.can(f?f.look:'sun',f?{title:f.title}:{}),f?'Осталось '+frames(f.size-f.used):S.fmonth!==month()||S.cp?'Плёнка ждёт тебя':soon));
   mito(first?'hi':'wink',first?'Привет, я Мито!':'Что снимаем?',inTgDroid()?'Видео или фото? А в Chrome камера спросит разрешение всего один раз.':first?'Раз в месяц дарю кассету и фотоплёнку. Что снимаем сегодня?':'Видео на кассету или фото на плёнку?');
   acts(...(tapes.some(t=>t.done)||films.some(t=>t.done)?[['Полка',room,'alt']]:[]),...(inTgDroid()?[['Открыть в Chrome',toChrome,'alt']]:[]));
 };
 /* сколько видео ещё поместится: «осталось 24:10» похоже на обратный отсчёт */
 const roomFor=t=>{const q=Math.max(0,LEN-t.used)/RATE[S.mode];return'Ещё влезет '+(q<60?Math.round(q)+' с':Math.floor(q/60)+' мин')};
+/* плёнки сверх подарка: купленные за звёзды или полученные по паролю. Тратятся только после месячного подарка */
+const ck2=()=>isP()?'cp':'cv';
+const extra=()=>S[ck2()]|0;
 const gifted=()=>isP()?S.fmonth:S.month,setGift=m=>{if(isP())S.fmonth=m;else S.month=m;keep()};
 const shop=()=>{
   if(mr)return say('Сначала останови запись.',2500);if(snapping)return;
   const t=item();say('');document.body.classList.add('shop');$('gate').hidden=true;$('out').hidden=!(src.kind==='cam'&&t);
   if(t)return loaded(t);
   document.body.classList.add('empty');
-  if(gifted()!==month())return gift();
+  if(gifted()!==month()||extra())return gift();
   waiting();
 };
 const gift=()=>{
   pick='';view('racks');racks();acts(['Назад',menu,'alt'],['Выбери плёнку']);
   const m=MON[new Date().getMonth()];
+  if(gifted()===month())return mito('love',isP()?'Ещё одна фотоплёнка':'Ещё одна кассета',(extra()>1?`Их у тебя ${extra()}. `:'')+(isP()?`На ней ${Film.SIZE} кадров. Выбирай.`:'В неё влезет 30 минут видео. Выбирай.'));
   if(isP())mito('hi',films.length?m+' пришёл!':'Фотоплёнка в подарок',`На ней ${Film.SIZE} кадров. Снимай, когда захочется, а что вышло, увидишь после проявки.`);
   else if(tapes.length)mito('hi',m+' пришёл!','Держи новую кассету. В неё влезет 30 минут видео, снимай понемногу в любой день.');
   else mito('hi','Кассета в подарок','В неё влезет 30 минут видео. Снимай понемногу, в любой день.');
@@ -571,7 +575,8 @@ const take=async()=>{
   const title=$('name').value.trim()||MON[new Date().getMonth()],now=Date.now();let t;
   if(isP()){t={id:'f'+now,kind:'film',look:pick,title,born:now,size:Film.SIZE,used:0,done:0,dev:0};films.push(t);S.film=t.id}
   else{t={id:'t'+now,look:pick,title,fmt:S.fmt,born:now,used:0,done:0,cover:null};tapes.push(t);S.cur=t.id}
-  setGift(month());saveTape(t);try{navigator.storage?.persist?.()}catch{}
+  if(gifted()!==month())setGift(month());else if(extra()){S[ck2()]--;t.extra=1;keep()}
+  saveTape(t);try{navigator.storage?.persist?.()}catch{}
   insert(t);leave();
 };
 const insert=t=>{
@@ -594,9 +599,9 @@ const loaded=t=>{
   else mito(on?'wink':'hi',on?'Кассета на месте':'С возвращением!',n?'Пишем дальше, сцена за сценой. Переснять нельзя, и в этом вся прелесть.':'В кассету влезет 30 минут видео. Снимай понемногу, в любой день.');
   acts(['Назад',menu,'alt'],[n?'Вытащить':'Другую',()=>n?eject(t):undo(t),'alt'],['Снимать',leave]);
 };
-const undo=async t=>{if(isP()){films=films.filter(x=>x!==t);S.film=''}else{tapes=tapes.filter(x=>x!==t);S.cur=''}io('tapes',s=>s.delete(t.id));setGift('');shop()};
+const undo=async t=>{if(isP()){films=films.filter(x=>x!==t);S.film=''}else{tapes=tapes.filter(x=>x!==t);S.cur=''}io('tapes',s=>s.delete(t.id));if(t.extra){S[ck2()]=extra()+1;keep()}else setGift('');shop()};
 const eject=t=>{
-  const g=nextGift(),has=gifted()!==month(),ph=isP(),a=ph?'Доснять её потом не выйдет':'Дописать её потом не выйдет';
+  const g=nextGift(),has=gifted()!==month()||extra()>0,ph=isP(),a=ph?'Доснять её потом не выйдет':'Дописать её потом не выйдет';
   mito('shock','Точно вытащить?',has?a+'.':`${a}, а новую подарю 1 ${MONA[g.getMonth()]}.`);
   acts(['Оставить',()=>loaded(t),'alt'],['Вытащить',()=>ph?finishFilm(t):finish(t),'bad']);
 };
@@ -611,10 +616,58 @@ const waiting=()=>{
   $('leaf').querySelector('b').textContent=MON[g.getMonth()];$('leaf').querySelector('span').textContent='1';
   $('wait').querySelector('p').textContent=`До новой плёнки ${word(n,'день','дня','дней')}. Самое время пересмотреть то, что уже снято.`;
   mito('sleep',ph?'Кадры кончились':'Плёнки кончились',`Следующую подарю 1 ${MONA[g.getMonth()]}.`);
-  acts(['Назад',menu,'alt'],...(all.length?[['Открыть полку',room]]:[]));
+  acts(['Назад',menu,'alt'],...(all.length?[['Полка',room,'alt']]:[]),...(window.claude?[]:[['Купить ещё',buyView]]));
 };
-/* секрет: семь раз щёлкнуть Мито по носу, и он даст плёнку вне очереди */
-$('mi').onclick=()=>{buzz('light');taps++;clearTimeout($('mi').t);$('mi').t=setTimeout(()=>taps=0,2500);if(taps>=7&&state==='wait'&&!item()&&gifted()===month()){taps=0;setGift('');gift();mito('love','Ладно, уговорил','Держи ещё одну. Только никому.')}};
+/* ---- ещё одна плёнка за звёзды ----
+   Ссылки на оплату лежат в shop.json. Если их там нет или открыт обычный браузер, покупка идёт в чате с ботом.
+   После оплаты бот присылает кнопку «Забрать»: она нужна, если приложение закрылось раньше времени. */
+const BOT='MeetoCam_bot';
+const buyView=async()=>{
+  const ph=isP(),k=S.kind;let sh={price:250};view('now');state='buy';
+  const art=ph?Art.can('sun'):Art.front('home');if(ph)art.className='can';
+  const d=document.createElement('div');d.innerHTML='<strong></strong><em></em><span></span><a></a>';
+  d.querySelector('strong').textContent=ph?'Плёнка':'Кассета';d.querySelector('span').textContent=(ph?`${Film.SIZE} кадров`:'30 минут видео')+', около 500 ₽';
+  const a=d.querySelector('a');a.textContent='Покупая, ты принимаешь условия';a.href='terms.html';a.onclick=e=>{e.preventDefault();try{tg.openLink(new URL('terms.html',location.href).href)}catch{open('terms.html','_blank')}};
+  const show=()=>{d.querySelector('em').textContent=sh.price+' звёзд';
+    mito('huh','Точно нужна ещё одна?',`Цена высокая нарочно: вдруг лучше подождать? 1 ${MONA[nextGift().getMonth()]} подарю новую.`);
+    acts(['Подожду',waiting,'alt'],[`Купить за ${sh.price} ⭐`,()=>pay(sh[k],k)])};
+  $('now').replaceChildren(art,d);show();
+  try{const q=await(await fetch('shop.json',{cache:'no-store'})).json();if(state==='buy'&&S.kind===k){sh={...sh,...q};show()}}catch{}
+};
+const pay=(link,k)=>{
+  if(!link||!tg){const u=`https://t.me/${BOT}?start=buy_${k}`;try{tg?tg.openTelegramLink(u):open(u+'_web','_blank')}catch{}acts(['Назад',waiting,'alt']);return mito('wink','Жду тебя в чате','Оплати там и забери плёнку по кнопке.')}
+  acts(['Назад',waiting,'alt'],['Оплата…']);
+  try{tg.openInvoice(link,st=>{
+    if(st==='paid'){credit(k);if(S.kind===k&&/buy|wait/.test(state)&&!item())gift();buzz('heavy')}
+    else if(state==='buy')buyView().then(()=>{if(st==='failed')mito('cry','Оплата не прошла','Звёзды остались у тебя. Попробуй ещё раз.');else if(st==='pending')mito('sleep','Платёж ещё идёт','Когда он пройдёт, забери плёнку в чате с ботом.')});
+  })}catch{buyView().then(()=>mito('cry','Телеграм устарел','Обнови его, и можно будет платить звёздами.'))}
+};
+const credit=(k,code='')=>{S[k==='photo'?'cp':'cv']=(S[k==='photo'?'cp':'cv']|0)+1;S.buys=[...(S.buys||[]),{k,at:Date.now(),c:code}].slice(-60);keep()};
+/* кнопка «Забрать» из чата: вид плёнки, время оплаты и код. Один код срабатывает один раз,
+   а если плёнка уже пришла сразу после оплаты, второй раз не выдаём */
+const claim=q=>{
+  const[k,at,code]=String(q).split('.');if(!/^(video|photo)$/.test(k)||!/^\d+$/.test(at)||!/^\w{6,}$/.test(code||''))return'';
+  const l=S.buys||[];if(l.some(b=>b.c===code))return'old';
+  const b=l.find(b=>!b.c&&b.k===k&&Math.abs(b.at/1000-at)<900);if(b){b.c=code;keep();return'old'}
+  credit(k,code);return k;
+};
+/* ---- секрет: семь раз щёлкнуть Мито по носу, и он спросит пароль ----
+   Самого пароля тут нет, только его отпечаток */
+const PASS='3342b4908ab293611570d7f7f42b00b8c6b30ccc9e66ef29435f0411f13c90fc';let miss=0;
+const askPass=()=>{
+  view('pass');const i=$('word');i.value='';mito('wink','Пароль?','Скажи волшебное слово, и я достану ещё одну плёнку.');
+  acts(['Назад',waiting,'alt'],['Сказать',tryPass]);i.focus();
+};
+const tryPass=async()=>{
+  const v=$('word').value.trim().toLowerCase();if(!v)return $('word').focus();if(miss>=5)return mito('sleep','Дай отдохнуть','Слишком много попыток. Приходи через минуту.');
+  acts(['Назад',waiting,'alt'],['Думаю…']);const e=new TextEncoder();let h='';
+  try{const k=await crypto.subtle.importKey('raw',e.encode(v),'PBKDF2',false,['deriveBits']);h=[...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode('meetocam:mito'),iterations:200000},k,256))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch{}
+  if(state!=='pass')return;$('word').blur();
+  if(h===PASS){miss=0;S[ck2()]=extra()+1;keep();buzz('heavy');gift();return mito('love','Ладно, уговорил','Держи ещё одну. Только никому.')}
+  if(++miss===5)setTimeout(()=>miss=0,60000);buzz('rigid');$('word').value='';mito('huh','Не-а','Это не то слово.');acts(['Назад',waiting,'alt'],['Сказать',tryPass]);
+};
+$('word').onkeydown=e=>{if(e.key==='Enter')tryPass()};
+$('mi').onclick=()=>{buzz('light');taps++;clearTimeout($('mi').t);$('mi').t=setTimeout(()=>taps=0,2500);if(taps>=7&&state==='wait'){taps=0;askPass()}};
 $('out').onclick=leave;
 $('reel').onclick=$('win').onclick=shop;
 
@@ -1022,7 +1075,7 @@ const sleep=()=>{
 };
 const awake=async()=>{
   if(document.hidden||!asleep)return;asleep=false;
-  if(document.body.classList.contains('shop')&&state==='wait'&&gifted()!==month())shop();
+  if(document.body.classList.contains('shop')&&state==='wait'&&(gifted()!==month()||extra()))shop();
   if(back){back=false;while(busy)await new Promise(r=>setTimeout(r,80));if(!asleep)await startCam();if(document.body.classList.contains('shop')&&!asleep)$('out').hidden=!(src.kind==='cam'&&item())}
 };
 document.addEventListener('visibilitychange',()=>document.hidden?sleep():awake());
@@ -1052,6 +1105,7 @@ if(/tgWebApp/.test(location.hash)){
 
 
 /* ---------- старт ---------- */
+const got=(q=>q?claim(q):'')(new URLSearchParams(location.search).get('paid'));
 note();wv();
 if(!gl)say('Видеоускорение выключено, эффект плёнки не заработает.',0);
 else{initGL();size(S.fmt);requestAnimationFrame(loop)}
@@ -1075,6 +1129,7 @@ else{initGL();size(S.fmt);requestAnimationFrame(loop)}
   for(const f of films)f.used=Math.max(f.used,shotsOf(f).length);
   const fullF=film();if(fullF&&fullF.used>=fullF.size){fullF.done=Date.now();S.film='';keep();await saveTape(fullF)}
   await Art.fonts();setKind(S.kind==='photo'?'photo':'video');menu();
+  if(got==='video'||got==='photo'){setKind(got);item()?mito('love','Плёнка твоя!','Достану её, когда кончится та, что уже стоит.'):shop()}
   /* старые сцены лежат файлами: перекладываем в байты, пока читаются */
   for(const x of clips)if(x.blob&&!x.n)try{const b=new Blob([await x.blob.arrayBuffer()],{type:x.blob.type});if(!b.size)continue;const n=await toParts(x,b);if(n){x.type=b.type||'video/mp4';x.n=n;const{blob,...o}=x;if(await putClip(o))delete x.blob;else x.n=0}}catch{}
 })();

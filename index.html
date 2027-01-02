@@ -264,6 +264,7 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
     <div id="racks"></div>
     <div id="sign" hidden><label><span><input id="name" maxlength="28" aria-label="Имя кассеты" autocomplete="off" spellcheck="false" enterkeyhint="done"></span></label><div class="seg" id="fmt"><button data-v="4:3">Лёжа, 4:3</button><button data-v="3:4">Стоя, 3:4</button></div></div>
     <div id="now" hidden></div>
+    <div id="pass" hidden><label><span><input id="word" type="text" maxlength="40" aria-label="Пароль" placeholder="пароль" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></span></label></div>
     <div id="wait" hidden><div id="leaf"><b></b><span></span></div><p></p></div>
   </div>
   <div class="acts" id="buy"></div>
@@ -576,6 +577,11 @@ body:not(.photo):not(.shop) #lid::after{content:"";position:absolute;left:50%;bo
 .photo #flip svg{stroke:#26231d;filter:drop-shadow(0 1px 0 #fffc)}
 /* у прилавка экран всегда лежачий и уступает место жёлтой панели: ей нужно не меньше 372 точек, чтобы влезли имя, формат и кнопки */
 #sign>*,#store .seg{flex:none}
+#pass{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:4px 14px}
+#pass label{display:block;background:#17161a;border-radius:9px;padding:9px;box-shadow:0 4px 0 #0005}#pass span{display:block;background:#f2ecdc;border-radius:4px}
+#word{display:block;width:100%;height:54px;border:0;background:none;color:#17171c;font:700 26px/1 "Sofia Sans Condensed",sans-serif;text-align:center;letter-spacing:.12em;-webkit-text-security:disc;-webkit-user-select:text;user-select:text}
+#word::placeholder{color:#17171c8a;letter-spacing:0;font-weight:500}#word:focus{outline:0}
+#now a{color:#17171c;font-size:16px;text-underline-offset:3px;padding:6px 0;display:inline-block}
 @media (orientation:portrait){.shop #finder,.photo.shop #finder{aspect-ratio:4/3;max-height:max(0px,calc(100dvh - 454px - var(--top) - var(--bot)))}}
 @media (orientation:portrait){.photo:not(.shop) #finder{max-height:calc(100dvh - 420px - var(--top) - var(--bot))}}
 @media (orientation:portrait) and (max-height:690px){.photo:not(.shop) #finder{max-height:calc(100dvh - 388px - var(--top) - var(--bot))}.photo #grip{padding-top:13px}.photo #grip,.photo #deck{gap:7px}}
@@ -584,6 +590,6 @@ body:not(.photo):not(.shop) #lid::after{content:"";position:absolute;left:50%;bo
 <i id="pop"></i>
 <script src="art.js?v=12"></script>
 <script src="film.js?v=17"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
