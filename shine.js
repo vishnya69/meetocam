@@ -1,6 +1,7 @@
 /* Живые блики. Вокруг телефона висят воображаемые окно и лампы, а детали корпуса отражают их каждая по-своему:
    хром чётко, шлифованный металл полосой, пластик чуть-чуть. Форма деталей лежит в skin/v-form.webp и p-form.webp
-   (четыре этажа: наклон по x, наклон по y, сила отражения, шероховатость), посчитана из тех же моделей, что и сами детали. */
+   (четыре этажа: наклон по x, наклон по y, сила отражения, шероховатость), посчитана из тех же моделей, что и сами детали.
+   Отсюда же берут наклон полка и кассета в руках. */
 window.Shine=(()=>{
 const MAP={v:{h:784,bezel:[0,2,264,304],rec:[266,2,272,272],flip:[540,2,204,204],door:[0,308,216,200],well:[218,308,256,192],key:[476,308,252,164],rock:[0,510,268,164],name:[270,510,320,124],hinge:[0,676,532,102],lamp:[592,510,108,108]},
   p:{h:680,bezel:[0,2,264,304],rec:[266,2,272,272],flip:[540,2,204,204],door:[0,308,216,200],well:[218,308,256,192],key:[476,308,252,164],rock:[0,510,268,164],name:[270,510,320,124],lamp:[592,510,108,108]}};
@@ -11,7 +12,11 @@ const FS=`precision highp float;varying vec2 P,U;varying vec4 A,B;uniform sample
 vec3 env(vec3 d,float r){vec3 s=vec3(0.);float w=.025+r*1.05;
  for(int i=0;i<6;i++){float k=dot(d,C[i]);if(k>.08){vec2 q=1.-smoothstep(S[i].xy-w*.6,S[i].xy+w,abs(vec2(dot(d,X[i]),dot(d,Y[i])))/k);s+=q.x*q.y*S[i].z*mix(vec3(.88,.95,1.),vec3(1.,.84,.6),S[i].w);}}
  return s/(1.+r*3.);}
-float hash(float n){return fract(sin(n*12.9898)*43758.5453);}
+/* на стекле тот же свет, но растёкшийся: мягкие пятна без углов и краёв */
+vec3 glow(vec3 d){vec3 s=vec3(0.);
+ for(int i=0;i<6;i++){float k=dot(d,C[i]);if(k>.05){vec2 q=vec2(dot(d,X[i]),dot(d,Y[i]))/k/(S[i].xy*.95+vec2(.105,.12));float e=dot(q,q);s+=(.5*exp(-1.15*e)+.62*exp(-4.2*e))*smoothstep(.05,.35,k)*S[i].z*mix(vec3(.90,.96,1.),vec3(1.,.90,.74),S[i].w);}}
+ return s;}
+float hash(float n){n=fract(n*.1031);n*=n+33.33;n*=n+n;return fract(n);} /* без синуса от больших чисел: на части видеочипов он врёт */
 float map(float f){return texture2D(T,vec2(U.x,(U.y+f)*.25)).r;}
 void main(){
  vec3 v=normalize(vec3(E.x-P.x,P.y-E.y,E.z)),n,c;float f,r,kind=B.x;
@@ -20,7 +25,7 @@ void main(){
  if(kind>1.5){ /* стекло: чуть выпуклое, углы скруглены */
   vec2 l=(P-A.xy)/A.zw;n=normalize(vec3(l.x*B.z,-l.y*B.z,1.));
   vec2 q=abs(P-A.xy)-A.zw+B.w;f=clamp(.5-(length(max(q,0.))+min(max(q.x,q.y),0.)-B.w),0.,1.);
-  c=env(reflect(-v,n),.02)*f*(1.+4.*pow(1.-max(dot(n,v),0.),3.));
+  c=glow(reflect(-v,n))*f*(1.+4.*pow(1.-max(dot(n,v),0.),3.));
  }else{
   f=map(2.);if(f<.02)discard;r=map(3.);vec2 m=vec2(map(0.),map(1.))*2.-1.;m*=abs(m);n=normalize(vec3(m,sqrt(max(.02,1.-dot(m,m)))));
   if(r>.5){ /* шлифованный металл: отражение размазано поперёк рисок */
@@ -30,7 +35,8 @@ void main(){
   }else c=env(reflect(-v,n),r);
   c*=f;
  }
- c*=B.y;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(min(c,1.),min(m*.86,1.));}`;
+ c*=B.y;float m=max(c.r,max(c.g,c.b));if(kind>1.5){float z=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/190.*step(.004,m);c+=z;m+=z;} /* крупинка, чтобы мягкий свет не шёл ступеньками */
+ gl_FragColor=vec4(clamp(c,0.,1.),clamp(m*.86,0.,1.));}`;
 /* свет: где висит (вправо и вверх от взгляда зеркала, градусы), полуширина, полувысота, поворот, сила, теплота */
 const LAMPS=[[-21,40,.085,.36,9,1.05,0],[-10,38,.085,.36,9,1.05,0],[26,63,.58,.05,-17,1.1,.9],[40,14,.09,.34,4,.75,.15],[-56,74,.42,.055,32,.85,.8],[4,101,.5,.11,-6,.75,.1]].map(([az,el,w,h,ro,i,warm])=>{
   const a=az*Math.PI/180,e=el*Math.PI/180,q=ro*Math.PI/180,c=[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)],x=[Math.cos(a),0,-Math.sin(a)],y=[-Math.sin(a)*Math.sin(e),Math.cos(e),-Math.cos(a)*Math.sin(e)];
@@ -38,9 +44,9 @@ const LAMPS=[[-21,40,.085,.36,9,1.05,0],[-10,38,.085,.36,9,1.05,0],[26,63,.58,.0
 });
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
 const $=i=>document.getElementById(i);
-let opt,cv,gl,pr,loc={},buf,tex={},count=0,part=[0,0,0],sig='',W=0,H=0,dpr=1,cam='',n=0;
+let dead=false,opt,cv,gl,pr,loc={},buf,tex={},count=0,part=[0,0,0],sig='',W=0,H=0,dpr=1,cam='',n=0;
 /* наклон: up это направление вверх в осях экрана, yaw поворот вокруг него */
-let up=null,raw=null,gyro=null,yaw=0,turn=0,tAcc=0,running='',seen=false,last=0,drawn=null;
+let up=null,raw=null,gyro=null,yaw=0,turn=0,tAcc=0,running='',seen=false,last=0,drawn=null,mode='',base=null,byaw=0;
 
 const feed=(x,y,z,t=performance.now())=>{const l=Math.hypot(x,y,z);if(l<2||l>40)return;raw=[x/l,y/l,z/l];tAcc=t;if(!seen){seen=true;opt.seen?.()}};
 /* на боку экран повёрнут относительно телефона: смотрим, какой край сейчас сверху */
@@ -53,6 +59,13 @@ const settle=dt=>{
   const w=gyro&&!opt.lite?face(gyro):null;
   if(w){const c=cross(w,up);up=up.map((v,k)=>v-c[k]*dt);yaw=(yaw+dot(w,up)*dt)*Math.exp(-dt/7)}
   const k=1-Math.exp(-dt/(w?.3:.09));up=norm(up.map((v,i)=>v+(g[i]-v)*k));return true;
+};
+
+/* насколько телефон наклонили от привычного положения, в градусах. К новому положению рука привыкает секунд за пять */
+const lean=dt=>{
+  base??=(byaw=yaw,up.slice());const D=180/Math.PI,lim=v=>Math.max(-30,Math.min(30,v)),a=Math.atan2(up[2],up[1])-Math.atan2(base[2],base[1]);
+  const x=(up[0]-base[0])/Math.max(.6,Math.min(1,Math.abs(up[2])))*D-(yaw-byaw)*up[1]*D,y=Math.atan2(Math.sin(a),Math.cos(a))*D,k=1-Math.exp(-dt/5);
+  base=norm(base.map((v,i)=>v+(up[i]-v)*k));byaw+=(yaw-byaw)*k;opt.move(lim(x),lim(y));
 };
 
 const TGA=()=>{const t=opt.tg();return t?.isVersionAtLeast?.('8.0')&&t.Accelerometer?t:null};
@@ -75,7 +88,7 @@ const stop=()=>{
 const init=()=>{
   cv=document.createElement('canvas');cv.id='gleam';cv.setAttribute('aria-hidden','true');$('app').append(cv);
   gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});if(!gl)return false;
-  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;cv.remove();document.body.classList.remove('shine');stop()});
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();dead=true;cv.remove();document.body.classList.remove('shine')});
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
   pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));['p','u','a','b'].forEach((k,i)=>gl.bindAttribLocation(pr,i,k));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error('link');gl.useProgram(pr);
   for(const k of['V','T','E','C','X','Y','S'])loc[k]=gl.getUniformLocation(pr,/[CXYS]/.test(k)?k+'[0]':k);
@@ -84,7 +97,7 @@ const init=()=>{
 };
 const sheet=c=>{
   if(tex[c]!==undefined)return tex[c];tex[c]=null;const im=new Image();
-  im.onload=()=>{if(!gl)return;const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,gl.LUMINANCE,gl.UNSIGNED_BYTE,im);for(const[k,v]of[['MIN_FILTER','LINEAR'],['MAG_FILTER','LINEAR'],['WRAP_S','CLAMP_TO_EDGE'],['WRAP_T','CLAMP_TO_EDGE']])gl.texParameteri(gl.TEXTURE_2D,gl['TEXTURE_'+k],gl[v]);tex[c]=t;sig='';drawn=null};
+  im.onload=()=>{if(dead)return;const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,gl.LUMINANCE,gl.UNSIGNED_BYTE,im);for(const[k,v]of[['MIN_FILTER','LINEAR'],['MAG_FILTER','LINEAR'],['WRAP_S','CLAMP_TO_EDGE'],['WRAP_T','CLAMP_TO_EDGE']])gl.texParameteri(gl.TEXTURE_2D,gl['TEXTURE_'+k],gl[v]);tex[c]=t;sig='';drawn=null};
   im.onerror=()=>{};im.src=`skin/${c}-form.webp?v=1`;return null;
 };
 /* раскладываем детали туда, где они стоят на экране */
@@ -133,11 +146,13 @@ const paint=()=>{
   const go=(a,b)=>b>a&&gl.drawArrays(gl.TRIANGLES,a,b-a);go(0,part[0]);gl.blendFunc(gl.ZERO,gl.ONE_MINUS_SRC_ALPHA);go(part[0],part[1]);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);go(part[1],count);
 };
 const loop=t=>{
-  if(cv&&!gl)return;
-  if(!opt.live()){stop();document.body.classList.remove('shine');last=0;return setTimeout(()=>requestAnimationFrame(loop),350)}
+  const now=opt.live();if(now!==mode){mode=now;base=null;if(mode!=='body')document.body.classList.remove('shine')}
+  if(!mode){stop();last=0;return setTimeout(()=>requestAnimationFrame(loop),350)}
   requestAnimationFrame(loop);start();if(t-last<opt.gap()-2)return;const dt=Math.min(.1,(t-last)/1000||.016);last=t;
   if(!settle(dt))return;
-  try{if(!cv&&!init()){gl=null;return}if(n++%4===0||!count){lay();sheet(cam)}paint();document.body.classList.toggle('shine',!!tex[cam])}catch(e){console.warn('блики',e);gl=null;cv?.remove();document.body.classList.remove('shine');stop()}
+  if(mode==='lean')return lean(dt);
+  if(dead)return;
+  try{if(!cv&&!init()){dead=true;return}if(n++%4===0||!count){lay();sheet(cam)}paint();document.body.classList.toggle('shine',!!tex[cam])}catch(e){console.warn('блики',e);dead=true;cv?.remove();document.body.classList.remove('shine')}
 };
 return{
   run(o){opt=o;requestAnimationFrame(loop)},needAsk,

@@ -280,11 +280,25 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
 #room h2{margin:0;font-weight:800;font-size:32px;line-height:1.05}
 #room>header span{font-size:17px;font-weight:700}
 #room>header .x{margin-left:auto}
-#rows{--h:236px;flex:1;overflow-y:auto;padding:0 18px calc(20px + var(--bot));display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:5px;background:repeating-linear-gradient(transparent 0 calc(var(--h) + 20px),#5d3113 calc(var(--h) + 20px) calc(var(--h) + 23px),#b06b34 calc(var(--h) + 23px) calc(var(--h) + 30px),#8c4f22 calc(var(--h) + 30px) calc(var(--h) + 40px),#00000030 calc(var(--h) + 40px) calc(var(--h) + 48px)) local}
-#rows button{height:calc(var(--h) + 48px);padding-top:20px;display:flex;align-items:flex-start;filter:drop-shadow(3px 0 0 #0004);transition:transform .18s}
+#rows{--h:236px;--dx:5;--dy:9;--rx:5;--lx:0;position:relative;overflow-x:hidden;flex:1;overflow-y:auto;padding:0 18px calc(20px + var(--bot));display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:5px}
+/* глубина полки: стенка и доски сдвигаются, у коробок открываются верх и бока */
+#rows .back{position:absolute;z-index:0;left:0;right:0;top:0;overflow:hidden;pointer-events:none}.back i{position:absolute;display:block;left:0;right:0}
+.wl{inset:-30px -50px!important;transform:translate(calc(var(--dx)*1.2px),calc(var(--dy)*-1px));background:linear-gradient(90deg,#7a3c0042,#0000 100px calc(100% - 100px),#7a3c0042),repeating-linear-gradient(#0000 0 26px,#7a3c0057 30px,#7a3c001f 62px,#0000 120px calc(var(--h) + 48px)),radial-gradient(circle,#eaa51a 0 2.6px,#0000 3.2px) 0 0/34px 34px,radial-gradient(circle,#eaa51a 0 2.6px,#0000 3.2px) 17px 17px/34px 34px}
+.pl{height:100px;top:calc((var(--h) + 48px)*var(--r) + var(--h) - 80px);transform-origin:50% 100%;transform:scaleY(calc(var(--dy)*.01));background:linear-gradient(#5a2f10,#93551f 55%,#b87438)}
+.pf{height:28px;top:calc((var(--h) + 48px)*var(--r) + var(--h) + 20px);background:linear-gradient(#d08a4a 0 2px,#b06b34 2px 9px,#8c4f22 9px 20px,#5a2f1073 20px,#5a2f1000)}
+#rows button{position:relative;z-index:1}#rows.lf button{z-index:calc(90 - var(--i))}#rows>img,#rows p{position:relative;z-index:91}
+.bx{position:relative;display:block}.bx i,.can .ws{position:absolute;display:block}.bx canvas,.can canvas{position:relative}
+.ws{z-index:-1;inset:8px -3px 2px 3px;background:#4a230073;filter:blur(7px);transform:translate(calc(var(--dx)*1.1px + 5px),calc(var(--dy)*-1px + 5px))}
+.can .ws{inset:calc(var(--h) - 100px) 20px 32px 6px}
+.tp{left:0;right:0;bottom:100%;height:100px;transform-origin:0 100%;transform:matrix(1,0,calc(var(--dx)*-.01),calc(var(--dy)*.01),0,0);background-image:linear-gradient(#0009,#0000 70%)}
+.sr,.sl{top:0;bottom:0;width:100px;overflow:hidden}
+.sr{left:100%;transform-origin:0 0;transform:matrix(calc(var(--rx)*.01),calc(var(--dy)*-.01),0,1,0,0)}.sl{right:100%;transform-origin:100% 0;transform:matrix(calc(var(--lx)*.01),calc(var(--dy)*.01),0,1,0,0)}
+.sr::after,.sl::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0003,#000a)}.sl::after{background:linear-gradient(-90deg,#0003,#000a)}
+#rows .sr canvas{width:100%;height:100%;aspect-ratio:auto;border-radius:0;transform:none!important;margin:0!important}
+#rows button{height:calc(var(--h) + 48px);padding-top:20px;display:flex;align-items:flex-start;transition:transform .18s}
 #rows button canvas{height:var(--h);width:auto;aspect-ratio:156/996;border-radius:2px;display:block}
 #rows button:active{transform:translateY(-10px)}
-#rows button:last-of-type:not(:first-of-type) canvas{transform:rotate(3.5deg);transform-origin:0 100%;margin-left:5px}
+#rows button:last-of-type:not(:first-of-type) .bx{transform:rotate(3.5deg);transform-origin:0 100%;margin-left:5px}
 #rows img{height:118px;margin:calc(var(--h) - 98px) 0 30px auto;filter:drop-shadow(3px 0 0 #0003)}
 #rows p{width:min(100%,330px);margin:60px 0 0;font-size:19px;line-height:1.35;height:calc(var(--h) - 12px)}
 #rows button.can canvas{height:138px;aspect-ratio:600/760;margin-top:calc(var(--h) - 138px);border-radius:0;transform:none!important}
@@ -448,7 +462,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
     <div class="row po"><p>Засветы на фото</p><div class="seg" id="leaks"><button data-v="off">Нет</button><button data-v="norm">Редко</button><button data-v="more">Чаще</button></div></div>
     <div class="row"><p>Дата в кадре и на фото</p><div class="seg" id="date"><button data-v="off">Нет</button><button data-v="now">Сегодня</button><button data-v="1996">1996 год</button></div></div>
     <div class="row"><p>Фронтальная камера</p><div class="seg" id="mirror"><button data-v="on">Как в зеркале</button><button data-v="off">Без зеркала</button></div></div>
-    <div class="row" id="shineRow" hidden><p>Блики на корпусе</p><div class="seg" id="shine"><button data-v="on">Двигаются</button><button data-v="off">Выключены</button></div></div>
+    <div class="row" id="shineRow" hidden><p>Блики и объём от наклона</p><div class="seg" id="shine"><button data-v="on">Включены</button><button data-v="off">Выключены</button></div></div>
     <button class="wide line" id="turn">Картинка на боку? Повернуть на 90°</button>
     <div id="chrome" hidden><button class="wide">Открыть в Chrome</button><small>На Андроиде Телеграм каждый раз спрашивает про камеру и не даёт сохранять файлы. В Chrome хватит одного разрешения. Полка там будет своя, кассеты отсюда не переедут.</small></div>
     <button class="wide line" id="home" hidden>Вынести иконку на экран «Домой»</button>
@@ -603,7 +617,7 @@ body:not(.photo):not(.shop) #lid::after{content:"";position:absolute;left:50%;bo
 <i id="pop"></i>
 <script src="art.js?v=12"></script>
 <script src="film.js?v=17"></script>
-<script src="shine.js?v=1"></script>
-<script src="app.js?v=23"></script>
+<script src="shine.js?v=3"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

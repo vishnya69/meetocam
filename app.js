@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=23;
+const VER=24;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -756,17 +756,38 @@ $('kind').onclick=e=>{
 const meta=t=>{const c=of(t),v=c.filter(x=>x.kind==='video').length,p=c.length-v,sec=c.reduce((a,x)=>a+x.sec,0);return{c,v,p,sec}};
 const facts=t=>{const m=meta(t),a=day(m.c[0]?.at||t.born),b=day(t.done||Date.now());return['Снято: '+(a===b?a:a+' – '+b),[m.v&&word(m.v,'сцена','сцены','сцен'),m.p&&word(m.p,'фото','фото','фото'),hms(m.sec).replace(/^0:/,'')].filter(Boolean).join(', '),`Плёнка «${TAPES[t.look].name}»`]};
 const art=t=>({look:t.look,title:t.title,fmt:t.fmt,mito:face2.hi.naturalWidth?face2.hi:null});
+/* Полка объёмная: у коробок есть верх и бока, за ними стенка. dx и dy говорят, куда уходит глубина, их меняет наклон телефона */
+let tip={x:0,y:0},deepKey='';
+const deep=()=>{
+  const d=Math.PI/180,x=Math.max(-32,Math.min(32,5-Math.sin(tip.x*d)*74)),y=Math.max(1.5,Math.min(19,9+Math.sin(tip.y*d)*40)),k=x.toFixed(1)+y.toFixed(1);if(k===deepKey)return;deepKey=k;
+  const r=$('rows'),s=r.style;s.setProperty('--dx',x.toFixed(2));s.setProperty('--dy',y.toFixed(2));s.setProperty('--rx',Math.max(0,x).toFixed(2));s.setProperty('--lx',Math.max(0,-x).toFixed(2));r.classList.toggle('lf',x<0);
+};
+const box3=(c,cover)=>{
+  const b=document.createElement('span'),el=k=>{const e=document.createElement('i');e.className=k;b.append(e);return e};b.className='bx';el('ws');
+  const tone=(x,y,k)=>{try{const p=c.getContext('2d').getImageData(c.width*x|0,c.height*y|0,1,1).data;return`rgb(${[0,1,2].map(i=>Math.round(p[i]*k+(k<1?0:14))).join()})`}catch{return'#333'}};
+  el('tp').style.backgroundColor=tone(.5,.03,1);el('sl').style.backgroundColor=tone(.06,.5,.7);const r=el('sr');r.style.backgroundColor=tone(.94,.5,.7);if(cover)r.append(cover);
+  b.append(c);return b;
+};
+/* доска под каждым рядом и обои на задней стенке */
+const planks=()=>{
+  const r=$('rows');r.querySelector('.back')?.remove();const h=parseFloat(getComputedStyle(r).getPropertyValue('--h'))+48,H=Math.max(r.scrollHeight,r.clientHeight),b=document.createElement('div');
+  b.className='back';b.style.height=H+'px';const add=(k,i)=>{const e=document.createElement('i');e.className=k;e.style.setProperty('--r',i);b.append(e)};
+  add('wl',0);for(let i=0;i<H/h;i++){add('pl',i);add('pf',i)}r.prepend(b);
+};
+addEventListener('resize',()=>document.body.classList.contains('home')&&planks());
 const room=()=>{
   if(mr||snapping)return;document.body.classList.add('home');rest();
   const list=[...tapes,...films].filter(t=>t.done).sort((a,b)=>a.done-b.done),nt=list.filter(t=>t.kind!=='film').length,nf=list.length-nt;
   $('cnt').textContent=[nt&&word(nt,'кассета','кассеты','кассет'),nf&&word(nf,'плёнка','плёнки','плёнок')].filter(Boolean).join(', ');
-  const el=list.map(t=>{const b=document.createElement('button'),f=t.kind==='film';
+  const el=list.map((t,i)=>{const b=document.createElement('button'),f=t.kind==='film';
     b.setAttribute('aria-label',f?(t.dev?'Альбом ':'Непроявленная плёнка ')+t.title:'Кассета '+t.title);
-    if(f&&!t.dev){b.className='can';b.append(Art.can(t.look,{title:t.title}))}else b.append(f?Art.album(t):Art.spine(art(t)));
+    b.style.setProperty('--i',i);
+    if(f&&!t.dev){b.className='can';const s=document.createElement('i');s.className='ws';b.append(s,Art.can(t.look,{title:t.title}))}
+    else b.append(f?box3(Art.album(t)):box3(Art.spine(art(t)),i===list.length-1?Art.front(t.look,{title:t.title,img:t.pic}):null));
     b.onclick=()=>{buzz('light');f?t.dev?album(t):lab(t):hold(t)};return b});
   const i=new Image();i.src='mito/'+(list.length?'cool':'huh')+'.webp';i.alt='';
   if(!list.length){const p=document.createElement('p');p.textContent='Пока пусто. Сюда встанут отснятые кассеты и альбомы с фотографиями.';el.push(p)}
-  $('rows').replaceChildren(...el,i);
+  $('rows').replaceChildren(...el,i);deepKey='';deep();planks();
 };
 $('roomx').onclick=()=>{document.body.classList.remove('home');if(document.body.classList.contains('shop')){if(state==='start')menu()}else if(!item())shop();unrest()};
 
@@ -904,8 +925,9 @@ const turn=()=>{
   if(!$('case').classList.contains('open'))return;requestAnimationFrame(turn);
   if(goal!==null&&!grab){ry+=(goal-ry)*.085;rx+=(-7-rx)*.08;if(Math.abs(goal-ry)<.2)goal=null}
   else if(!grab){ry+=vy+spin;rx=Math.max(-80,Math.min(80,rx+vx));vy*=.95;vx*=.93;if(Math.abs(vx)<.05)rx+=(-7-rx)*.01}
-  $('cube').style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`;
-  const a=rx*Math.PI/180,b=ry*Math.PI/180,H=$('cube').offsetHeight,half={fa:H*.0783,fb:H*.0783,fl:H*.3012,fr:H*.3012,ft:H/2,fu:H/2};
+  const RX=rx-tip.y*.9,RY=ry+tip.x*1.1; /* к повороту пальцем добавляется наклон телефона */
+  $('cube').style.transform=`rotateX(${RX}deg) rotateY(${RY}deg)`;
+  const a=RX*Math.PI/180,b=RY*Math.PI/180,H=$('cube').offsetHeight,half={fa:H*.0783,fb:H*.0783,fl:H*.3012,fr:H*.3012,ft:H/2,fu:H/2};
   for(const[c,x,y,z]of[['fa',0,0,1],['fb',0,0,-1],['fl',-1,0,0],['fr',1,0,0],['ft',0,-1,0],['fu',0,1,0]]){
     const X=x*Math.cos(b)+z*Math.sin(b),Z0=-x*Math.sin(b)+z*Math.cos(b),Y=y*Math.cos(a)-Z0*Math.sin(a),Z=y*Math.sin(a)+Z0*Math.cos(a);
     const l=X*-.38+Y*-.5+Z*.78,e=document.querySelector('#cube .'+c).style;e.visibility=Z*1000>half[c]?'visible':'hidden';e.setProperty('--k',Math.max(0,Math.min(.6,.56-l*.72)).toFixed(3));e.setProperty('--g',(50+X*120+Y*40).toFixed(1)+'%');
@@ -1183,13 +1205,18 @@ if(/tgWebApp/.test(location.hash)){
 /* ---------- старт ---------- */
 const Q=new URLSearchParams(location.search),gave=Q.get('gift')?claimGift(Q.get('gift')):'',got=Q.get('paid')?claim(Q.get('paid')):gave;
 note();wv();
-/* блики двигаются от наклона телефона. В Телеграме работают сразу. В браузере сначала просто слушаем датчики,
+/* блики, полка и кассета двигаются от наклона телефона. В Телеграме работают сразу. В браузере сначала просто слушаем датчики,
    а если он молчит, в меню остаётся «Выключены», и разрешение спросим по нажатию */
 const inTg=/tgWebApp/.test(location.hash);let felt=false;
 const shineRow=()=>{const ask=!inTg&&Shine.needAsk();$('shineRow').hidden=!S.tilt&&!ask;const v=S.shine==='on'&&(felt||!ask)?'on':'off';$('shine').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
 shineRow();if(!inTg&&S.tilt&&S.shine==='on')addEventListener('pointerup',()=>felt||Shine.ask(),{once:true});
 Shine.run({tg:()=>tg,lite:LITE,dpr:()=>LITE?1:Math.min(2,devicePixelRatio||1),gap:()=>LITE?50:mr?33:15,
-  live:()=>S.shine==='on'&&(!inTg||!!tg)&&!asleep&&!watching&&!document.hidden&&!$('panel').open&&!(LITE&&mr),
+  live:()=>{
+    if(S.shine!=='on'||inTg&&!tg||asleep||document.hidden||$('panel').open)return'';const open=i=>$(i).classList.contains('open');
+    if(open('tv')||open('dark')||open('album')||open('big'))return'';
+    return open('case')||document.body.classList.contains('home')?'lean':watching||LITE&&mr?'':'body';
+  },
+  move:(x,y)=>{tip={x,y};if(!$('case').classList.contains('open'))deep()},
   seen:()=>{felt=true;if(!S.tilt){S.tilt=1;keep()}shineRow()}});
 if(!gl)say('Видеоускорение выключено, эффект плёнки не заработает.',0);
 else{initGL();size(S.fmt);requestAnimationFrame(loop)}
