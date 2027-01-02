@@ -28,7 +28,7 @@ export const listen = who => call('setWebhook', {
 
 const remember = (method, ...a) => places.get(places.idFromName('all'))[method](...a);
 export const kv = {
-  get: async key => key === 'owner' ? owner : remember('get', key),
+  get: async key => key === 'owner' ? owner : key === 'api' ? new URL(origin).host : remember('get', key),
   add: async (key, value, { ttl } = {}) => {
     if (key !== 'owner') return remember('add', key, value, ttl);
     const now = ownerIn((await call('getWebhookInfo')).url);

@@ -368,6 +368,16 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
 .ink{flex:none;width:42px;height:42px;border-radius:50%;box-shadow:0 0 0 2px #0006}.ink[aria-pressed=true]{box-shadow:0 0 0 3px #2a160b,0 0 0 6px #ffc632}
 .nibs{display:flex;flex:none;background:#0005;border-radius:12px;padding:3px}.nib{width:36px;height:44px;display:grid;place-items:center;border-radius:9px}.nib i{display:block;border-radius:50%;background:#fff}.nib[aria-pressed=true]{background:#ffc632}.nib[aria-pressed=true] i{background:#2a160b}
 .chip{flex:none;height:60px;min-width:56px;display:grid;place-items:center}.chip canvas{display:block;max-height:54px;max-width:96px;width:auto;height:auto}.chip:active{transform:scale(.92)}
+#kp{display:none}#case.crop #kp{display:flex;height:60px}#case.crop #kt{display:none}#case.crop #kr{height:48px}
+.spin{flex:none;width:48px;height:44px;border-radius:9px;background:#ffffff1f;display:grid;place-items:center}.spin svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#kr .small,#kr .large{flex:none;border:2px solid #fff;border-radius:3px}#kr .small{width:13px;height:16px;margin-left:4px}#kr .large{width:20px;height:25px}#kr input{flex:1;min-width:0;--sun:#ffc632}
+.pill{flex:none;height:54px;padding:0 16px;border-radius:9px;background:#fff;color:#17171c;font-weight:800;font-size:17px}.shot{flex:none;height:54px;padding:3px;background:#fbf8f0;border-radius:2px;box-shadow:0 2px 5px #0008}.shot img{display:block;height:100%;width:auto}
+#hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:9px;background:#000b;color:#fff;font-size:16px;line-height:1.2;text-align:center;width:max-content;max-width:calc(100% - 24px);pointer-events:none;z-index:3}
+/* отправка в чат */
+#post{position:fixed;inset:0;z-index:9;display:none;place-items:center;padding:calc(var(--top) + 60px) 18px calc(var(--bot) + 18px);background:#000b}#post.open{display:grid}
+#post>div{position:relative;width:100%;max-width:400px;background:#ffc632;color:#17171c;border-radius:16px;padding:58px 18px 16px;text-align:center;box-shadow:0 10px 30px #000a}
+#pm{position:absolute;left:50%;top:-58px;width:112px;margin-left:-56px}#post h2{margin:0 0 6px;font-size:27px;line-height:1.05;font-weight:800}#post p{margin:0;font-size:18px;line-height:1.3}
+#pbar{height:12px;margin:14px 0 0;border-radius:6px;background:#17171c33;overflow:hidden}#pbar i{display:block;height:100%;width:0;background:#0d55e0;border-radius:6px;transition:width .3s}#post .acts{padding:16px 0 0}
 #ka{display:grid;grid-template-columns:1fr 1fr;gap:10px}#ka button{min-height:50px;border-radius:9px;font-weight:800;font-size:18px;box-shadow:0 4px 0 #0007}#ka .main{background:#ffc632;color:#17171c}#ka .soft{background:#ffffff1f;color:#fff}#ka button:disabled{opacity:.45}
 #sel{position:absolute;inset:0;pointer-events:none}#selb{position:absolute;box-sizing:border-box;border:2px dashed #fff;border-radius:8px;box-shadow:0 0 0 1px #0007,inset 0 0 0 1px #0007}
 #sel button{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fff;color:#17171c;font:700 24px/32px system-ui;box-shadow:0 2px 6px #0009;pointer-events:auto;touch-action:none}#sel button::before{content:"";position:absolute;inset:-6px}
@@ -422,10 +432,10 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
 <section id="room" aria-label="Полка с кассетами"><header><h2>Полка</h2><span id="cnt"></span><button class="x" id="roomx" aria-label="Закрыть полку">×</button></header><div id="rows"></div></section>
 <section id="case" aria-label="Кассета в руках">
   <header><h2 id="ct"></h2><button class="x" id="casex" aria-label="Поставить на полку">×</button></header>
-  <div id="hand"><i id="shade"></i><div id="cube"><div class="fa"></div><div class="fb"></div><div class="fl"></div><div class="fr"></div><div class="ft"></div><div class="fu"></div></div><div id="sel" hidden><i id="selb"></i><button id="selx" aria-label="Убрать наклейку">×</button><button id="selt" aria-label="Размер и поворот"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M11 6h7v7M13 18H6v-7"/></svg></button></div></div>
+  <div id="hand"><i id="shade"></i><div id="cube"><div class="fa"></div><div class="fb"></div><div class="fl"></div><div class="fr"></div><div class="ft"></div><div class="fu"></div></div><p id="hint" hidden>Двигай картинку пальцем, двумя меняй размер</p><div id="sel" hidden><i id="selb"></i><button id="selx" aria-label="Убрать наклейку">×</button><button id="selt" aria-label="Размер и поворот"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M11 6h7v7M13 18H6v-7"/></svg></button></div></div>
   <div id="side"><div id="info" role="status"></div><div id="bar" hidden><i></i></div>
   <div id="grid"></div></div>
-  <div id="kit"><div class="seg" id="kf" role="group" aria-label="Какая сторона"></div><div class="seg" id="kt" role="group" aria-label="Чем украшаем"></div><div id="kr"></div><div id="ka"></div></div>
+  <div id="kit"><div class="seg" id="kf" role="group" aria-label="Какая сторона"></div><div class="seg" id="kt" role="group" aria-label="Чем украшаем"></div><div id="kr"></div><div id="kp"></div><div id="ka"></div></div>
   <input type="file" id="cover" accept="image/*" hidden>
 </section>
 <section id="dark" class="lab" aria-label="Проявочная">
@@ -445,6 +455,7 @@ body:not(.cam) #finder{background:#000}body:not(.cam) #finder::after{display:non
   <div id="stage"><img id="bim" alt="Снимок"></div><div id="binfo" role="status"></div>
   <div class="acts" id="bact"></div>
 </section>
+<section id="post" role="dialog" aria-labelledby="phd"><div><img id="pm" alt=""><h2 id="phd"></h2><p id="ptx" role="status"></p><div id="pbar"><i></i></div><div class="acts" id="pact"></div></div></section>
 <section id="tv" aria-label="Телевизор">
   <div id="set2"><div id="tube"><video id="vid" playsinline></video><img id="pic" alt="Фото с кассеты" hidden><canvas id="fx" aria-hidden="true" hidden></canvas><div class="osd" id="vo"></div></div></div>
   <div id="vcr"><header><b id="vt"></b><span id="pos">0:00:00</span><button class="x" id="tvx" aria-label="Выключить">×</button></header>
@@ -481,7 +492,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun)}
     <div class="row"><p>Фронтальная камера</p><div class="seg" id="mirror"><button data-v="on">Как в зеркале</button><button data-v="off">Без зеркала</button></div></div>
     <div class="row" id="shineRow" hidden><p>Блики и объём от наклона</p><div class="seg" id="shine"><button data-v="on">Включены</button><button data-v="off">Выключены</button></div></div>
     <button class="wide line" id="turn">Картинка на боку? Повернуть на 90°</button>
-    <div id="chrome" hidden><button class="wide">Открыть в Chrome</button><small>На Андроиде Телеграм каждый раз спрашивает про камеру и не даёт сохранять файлы. В Chrome хватит одного разрешения. Полка там будет своя, кассеты отсюда не переедут.</small></div>
+    <div id="chrome" hidden><button class="wide">Открыть в Chrome</button><small>На Андроиде Телеграм каждый раз спрашивает про камеру, а в Chrome хватит одного разрешения. Полка там будет своя, плёнки отсюда не переедут.</small></div>
     <button class="wide line" id="home" hidden>Вынести иконку на экран «Домой»</button>
     <small id="ver" style="text-align:center;opacity:.75;font-size:15px"></small>
   </div>
@@ -632,10 +643,10 @@ body:not(.photo):not(.shop) #lid::after{content:"";position:absolute;left:50%;bo
 @media (orientation:landscape){body:not(.photo):not(.shop) #lid::after{display:none}.photo #door::after{left:-5px;right:-60vw}}
 </style>
 <i id="pop"></i>
-<script src="art.js?v=13"></script>
+<script src="art.js?v=14"></script>
 <script src="deco.js?v=1"></script>
 <script src="film.js?v=17"></script>
 <script src="shine.js?v=3"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

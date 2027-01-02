@@ -19,7 +19,10 @@ const month = () => today().toISOString().slice(0, 7).replace('-', '');
 const nextMonth = () => MONTHS[(today().getUTCMonth() + 1) % 12];
 
 const clean = s => String(s || '').replace(/[&<>]/g, '');
-const openApp = { inline_keyboard: [[{ text: '📼 Открыть MeetoCam', web_app: { url: SITE } }]] };
+// Кнопка камеры несёт с собой адрес бота: по нему приложение присылает снимки в чат. В Serverless такого адреса нет
+let api0 = null;
+const site = q => SITE + [q, api0 && 'api=' + api0].filter(Boolean).map((x, i) => (i ? '&' : '?') + x).join('');
+const open = text => ({ inline_keyboard: [[{ text, web_app: { url: site() } }]] });
 
 const hello = name => `<b>Привет${name ? ', ' + name : ''}! Я Мито.</b> 📼
 
@@ -35,11 +38,11 @@ const help = `<b>Как это работает</b>
 <b>2. Видео.</b> В кассету влезает 30 минут. Снимай кусочками, хоть по минуте в день: сцены ложатся друг за другом. Переснять нельзя.
 <b>3. Фото.</b> На плёнке 36 кадров. Что вышло, увидишь после проявки.
 <b>4. Полка.</b> Отснятое встаёт на полку. Кассету можно покрутить и посмотреть на старом телевизоре.
-<b>5. Сохранить.</b> Кассету можно оцифровать в один ролик, а фото сохранить из альбома.
+<b>5. Сохранить.</b> Кассету можно оцифровать, а фото сохранить из альбома. На Андроиде я пришлю их прямо сюда, в чат.
 <b>6. Позвать друга.</b> Раз в месяц за нового друга дарю по плёнке вам обоим: /invite
 <b>7. Купить.</b> Ещё одна плёнка в том же месяце стоит ${PRICE} ⭐. Дорого нарочно: вдруг лучше подождать?
 
-Всё снятое хранится в твоём телефоне, ко мне оно не попадает. Сохрани его, чтобы не потерять. Я помню только номер твоего аккаунта в Телеграме, чтобы не дарить один подарок дважды.
+Всё снятое хранится в твоём телефоне. Ко мне попадает только то, что ты сам отправишь в этот чат, и себе я это не оставляю. Сохрани снимки, чтобы не потерять. Я помню только номер твоего аккаунта в Телеграме, чтобы не дарить один подарок дважды.
 
 Вопросы по оплате: /paysupport`;
 
@@ -65,15 +68,15 @@ const invoice = (kind, web) => ({
 // Кнопка, по которой приложение выдаёт оплаченную плёнку. Один код срабатывает один раз.
 const claim = (payload, date, charge) => {
   const [kind, web] = payload.split('.');
-  const url = `${SITE}?paid=${kind}.${date}.${charge.replace(/\W/g, '').slice(-24)}`;
+  const q = `paid=${kind}.${date}.${charge.replace(/\W/g, '').slice(-24)}`;
   const text = ITEMS[kind].take;
-  return [web ? { text, url } : { text, web_app: { url } }];
+  return [web ? { text, url: SITE + '?' + q } : { text, web_app: { url: site(q) } }];
 };
 
 // Подарок за друга: на выбор кассета или фотоплёнка. Код один на обе кнопки, поэтому взять можно что-то одно.
 const gift = (code, web) => ({ inline_keyboard: [['video', '📼 Кассету'], ['photo', '🎞 Фотоплёнку']].map(([kind, text]) => {
-  const url = `${SITE}?gift=${kind}.${code}`;
-  return web ? { text, url } : { text, web_app: { url } };
+  const q = `gift=${kind}.${code}`;
+  return web ? { text, url: SITE + '?' + q } : { text, web_app: { url: site(q) } };
 }).map(b => [b]) });
 const share = (me, web) => `https://t.me/share/url?url=${encodeURIComponent(`${BOT}?start=i_${me.toString(36)}${web ? '_web' : ''}`)}&text=${encodeURIComponent('Это MeetoCam, камера, которая снимает как на VHS и на фотоплёнку. Приходи по ссылке, и нам обоим подарят ещё по плёнке.')}`;
 
@@ -97,6 +100,8 @@ export default async function (message) {
   const say = (body, reply_markup, chat_id = message.chat.id) =>
     api.sendMessage({ chat_id, text: body, parse_mode: 'HTML', ...(reply_markup ? { reply_markup } : {}) });
   const owner = await kv.get('owner');
+  api0 = await kv.get('api');
+  const openApp = open('📼 Открыть MeetoCam');
 
   // Оплата прошла
   const paid = message.successful_payment;
@@ -142,6 +147,9 @@ export default async function (message) {
       await say(`🎁 <b>Твой друг пришёл по ссылке!</b> Вам обоим по плёнке. Какую возьмёшь?${came[2] ? '\n\nОткрой в том же браузере, где стоит твоя полка.' : ''}`, gift(`inv_${came[1]}_${month()}`, came[2]), host).catch(() => {});
     } else after = ['Подарок по этой ссылке в этом месяце уже забрали. Но твои первые кассета и фотоплёнка ждут в камере.'];
   }
+
+  // Сюда ведёт кнопка из приложения, если его открыли не из чата и оно не знает, куда слать снимки
+  if (text === '/start send') return say('Открой камеру этой кнопкой, и снимки с полки можно будет прислать сюда. Всё снятое на месте.', open('🎞 Открыть полку'));
 
   if (text.startsWith('/start') && text !== '/start kassa') {
     const caption = hello(clean(message.from.first_name).slice(0, 40));

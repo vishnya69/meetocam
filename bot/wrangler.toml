@@ -14,3 +14,7 @@ class_name = "Store"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Store"]
+
+# проверка, не пора ли обновить тексты и кнопку бота
+[triggers]
+crons = ["*/10 * * * *"]

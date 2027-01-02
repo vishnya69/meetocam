@@ -1,14 +1,16 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=27;
+const VER=28;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
   if(v<=VER||document.body.classList.contains('rec')||src.kind==='cam')return;
   let seen='';try{seen=sessionStorage.getItem('upd');sessionStorage.setItem('upd',v)}catch{}
-  if(seen!==String(v))location.replace(location.pathname+'?v='+v+location.hash);
+  if(seen!==String(v))location.replace(location.pathname+'?v='+v+(API?'&api='+API:'')+location.hash);
 }).catch(()=>{});
+/* адрес бота приходит в кнопке из чата. По нему снимки можно прислать в этот чат */
+const API=(a=>/^meetocam-bot\.[a-z0-9-]+\.workers\.dev$/.test(a)?a:'')(new URLSearchParams(location.search).get('api')||'');
 const $=i=>document.getElementById(i), feed=$('feed'), cv=$('screen');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='kasseta';
@@ -755,11 +757,11 @@ $('kind').onclick=e=>{
 /* ---------- полка ---------- */
 const meta=t=>{const c=of(t),v=c.filter(x=>x.kind==='video').length,p=c.length-v,sec=c.reduce((a,x)=>a+x.sec,0);return{c,v,p,sec}};
 const facts=t=>{const m=meta(t),a=day(m.c[0]?.at||t.born),b=day(t.done||Date.now());return['Снято: '+(a===b?a:a+' – '+b),[m.v&&word(m.v,'сцена','сцены','сцен'),m.p&&word(m.p,'фото','фото','фото'),hms(m.sec).replace(/^0:/,'')].filter(Boolean).join(', '),`Плёнка «${TAPES[t.look].name}»`]};
-const art=t=>({look:t.look,title:t.title,fmt:t.fmt,img:t.pic,mito:face2.hi.naturalWidth?face2.hi:null});
+const art=t=>({look:t.look,title:t.title,fmt:t.fmt,img:t.pic,fit:t.fit,mito:face2.hi.naturalWidth?face2.hi:null});
 /* Полка объёмная: у коробок есть верх и бока, за ними стенка. dx и dy говорят, куда уходит глубина, их меняет наклон телефона */
 let tip={x:0,y:0},deepKey='';
 const deep=()=>{
-  const d=Math.PI/180,x=Math.max(-32,Math.min(32,5-Math.sin(tip.x*d)*74)),y=Math.max(1.5,Math.min(19,9+Math.sin(tip.y*d)*40)),k=x.toFixed(1)+y.toFixed(1);if(k===deepKey)return;deepKey=k;
+  const d=Math.PI/180,x=Math.max(-32,Math.min(32,5-Math.sin(tip.x*d)*30)),y=Math.max(1.5,Math.min(19,9+Math.sin(tip.y*d)*16)),k=x.toFixed(1)+y.toFixed(1);if(k===deepKey)return;deepKey=k;
   const r=$('rows'),s=r.style;s.setProperty('--dx',x.toFixed(2));s.setProperty('--dy',y.toFixed(2));s.setProperty('--rx',Math.max(0,x).toFixed(2));s.setProperty('--lx',Math.max(0,-x).toFixed(2));r.classList.toggle('lf',x<0);
 };
 const box3=(c,cover)=>{
@@ -889,7 +891,8 @@ const trash=async f=>{for(const c of shotsOf(f))await dropClip(c);shots=shots.fi
 const album=f=>{
   rest();roll=f;const l=shotsOf(f).filter(c=>c.dev);$('at').textContent=f.title;$('ainfo').textContent=`${frames(l.length)}, плёнка «${stock(f.look).name}», ISO ${stock(f.look).iso}`;
   $('prints').replaceChildren(...l.map((c,i)=>{const b=document.createElement('button'),q=new Image();q.src=c.thumb;q.alt='Кадр '+c.no;q.loading='lazy';q.style.aspectRatio=c.w+'/'+c.h;b.style.setProperty('--a',(Math.sin(c.seed)*2.2).toFixed(2)+'deg');b.append(q);b.onclick=()=>{buzz('light');big(i)};return b}));
-  buttons('aact',[...(l.length?[['Сохранить все',async()=>{const a=[];for(const c of l)a.push(await shotFile(f,c));share(a,$('ainfo'),'Сохранено. Альбом остаётся на полке.')}]]:[])]);
+  const all=async chat=>{const a=[];for(const c of l)a.push(await shotFile(f,c));(chat?toChat:save)(a,`«${f.title}», плёнка «${stock(f.look).name}»`,$('ainfo'),'Сохранено. Альбом остаётся на полке.')};
+  buttons('aact',[...(l.length?[...(tg&&!viaChat()?[['Прислать в чат',()=>all(true),'alt']]:[]),[saveWord('Сохранить все'),()=>all()]]:[])]);
   $('album').classList.add('open');
 };
 $('albumx').onclick=()=>{close('album');if(!held)room()};
@@ -898,7 +901,7 @@ const bigList=()=>shotsOf(roll).filter(c=>c.dev);
 const big=async(i,dir=0)=>{
   const l=bigList();bigN=Math.max(0,Math.min(l.length-1,i));const c=l[bigN],im=$('bim');$('bt').textContent=`${bigN+1} из ${l.length}`;$('binfo').textContent='';$('big').classList.add('open');
   if(!dir)im.src=c.thumb;
-  buttons('bact',[['Повернуть',()=>spin90(c),'alt'],['Сохранить',async()=>share([await shotFile(roll,c)],$('binfo'),'Сохранено.'),'main']]);
+  buttons('bact',[['Повернуть',()=>spin90(c),'alt'],[saveWord('Сохранить'),async()=>save([await shotFile(roll,c)],`«${roll.title}», кадр ${c.no}`,$('binfo'),'Сохранено.'),'main']]);
   try{const b=await blobOf(c);if(l[bigN]!==c)return;const u=URL.createObjectURL(b);im.src=u;if(bigU)URL.revokeObjectURL(bigU);bigU=u}catch{$('binfo').textContent='Этот кадр не открылся.'}
 };
 $('bigx').onclick=()=>{close('big');$('bim').removeAttribute('src');if(bigU)URL.revokeObjectURL(bigU);bigU='';album(roll)};
@@ -913,7 +916,7 @@ const spin90=async c=>{
   addEventListener('keydown',e=>{if($('big').classList.contains('open')&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))big(bigN+(e.key==='ArrowRight'?1:-1))})}
 
 /* ---------- кассета или альбом в руках: крутится пальцем и наклоном, с инерцией и светом ---------- */
-let held=null,rx=-8,ry=90,vx=0,vy=0,goal=null,spin=0,grab=null,digi=null,fly=null,wide=.6024,E=null,was=null,grow=1,slip=0,deep1=0;
+let held=null,rx=-8,ry=90,vx=0,vy=0,goal=null,spin=0,grab=null,digi=null,fly=null,wide=.6024,E=null,was=null,grow=1,slip=0,deep1=0,letGo=()=>{};
 const SIDE={fa:'f',fl:'s',fb:'b'},gls={},faceEl=c=>document.querySelector('#cube .'+c),isFilm=t=>t?.kind==='film';
 const picOf=async t=>{if(t.cover&&!t.pic)try{const i=new Image();i.src=typeof t.cover==='string'?t.cover:URL.createObjectURL(t.cover);await i.decode();t.pic=i}catch{}};
 const words=t=>{if(!isFilm(t))return facts(t);const n=shotsOf(t).filter(c=>c.dev).length,q=stock(t.look);return['Проявлена '+day(t.dev||t.done||Date.now()),`${frames(n)}, плёнка «${q.name}», ISO ${q.iso}`]};
@@ -949,7 +952,7 @@ const turn=now=>{
   if(E&&!fly){ry+=(E.a-ry)*go;rx*=1-go;if(Math.abs(E.a-ry)<.15&&Math.abs(rx)<.15&&Math.abs(grow-1)<.002&&Math.abs(slip)<.4&&Math.abs(to-deep1)<.4){ry=E.a;rx=slip=0;grow=1;deep1=to;if(!E.ok){E.ok=true;frame()}}}
   else if(goal!==null&&!grab){ry+=(goal-ry)*.085;rx+=(-7-rx)*.08;if(Math.abs(goal-ry)<.2)goal=null}
   else if(!grab){ry+=vy+spin;rx=Math.max(-80,Math.min(80,rx+vx));vy*=.95;vx*=.93;if(Math.abs(vx)<.05)rx+=(-7-rx)*.01}
-  let RX=rx-(E?0:tip.y*.9),RY=ry+(E?0:tip.x*1.1),T='',end=null; /* к повороту пальцем добавляется наклон телефона */
+  let RX=rx-(E?0:tip.y*.32),RY=ry+(E?0:tip.x*.4),T='',end=null; /* к повороту пальцем добавляется наклон телефона */
   if(fly){
     fly.t0||=now;const p=lim01((now-fly.t0)/fly.D),q=fly.dir>0?p:1-p,e=ease(q),er=ease(lim01((q-.1)/.9)),k=1-e,f=fly.from,w=H*wide/2,s=f.r*1000/(1000+f.r*w),m=1000/(1000-s*w),up=Math.sin(q*Math.PI),z=s+(1-s)*e+up*.07;
     RX*=er;RY=fly.a+(RY-fly.a)*er;T=`translate3d(${f.x/m*k}px,${f.y/m*k-up*30}px,0) scale3d(${z},${z},${z}) rotateZ(${f.z*k}deg) `;$('case').style.setProperty('--o',e);if(p>=1)end=fly;
@@ -962,14 +965,15 @@ const turn=now=>{
     const l=X*-.38+Y*-.5+Z*.78,e=faceEl(c).style;e.visibility=on?'visible':'hidden';e.setProperty('--k',E?0:Math.max(0,Math.min(.6,.56-l*.72)).toFixed(3));e.setProperty('--g',(50+X*120+Y*40).toFixed(1)+'%');
     const g=gls[c];if(g&&on){const u=.34+X*1.5+Y*1.1;if(Math.abs(u-g.u)>.004){g.u=u;Deco.glint(g.cv,g.m,u)}}
   }
+  if(C?.dirty){C.dirty=false;Art.blend(C.cv,C.p,held.pic,held.fit)}
   if(end){fly=null;$('case').classList.remove('fly');end.done?.()}
 };
 const grid=()=>{
   const t=held,b=(x,fn,c)=>{const e=document.createElement('button');e.textContent=x;if(c)e.className=c;if(fn)e.onclick=()=>{buzz('light');fn(e)};return e},f=isFilm(t),has=f?shotsOf(t).some(c=>c.dev):meta(t).c.length;
-  if(digi)return $('grid').replaceChildren(b(`Сохранить на телефон, ${(digi.reduce((a,f)=>a+f.size,0)/1048576).toFixed(0)||1} МБ`,saveAll,'wide2'),b('Смотреть',()=>tv.open(t),'main'),b('Готово',()=>{digi=null;dropDigi();$('info').textContent=facts(t)[1];grid()},'half soft'));
+  if(digi)return $('grid').replaceChildren(b(`${saveWord('Сохранить на телефон')}, ${(digi.reduce((a,f)=>a+f.size,0)/1048576).toFixed(0)||1} МБ`,saveAll,'wide2'),b('Смотреть',()=>tv.open(t),'main'),b('Готово',()=>{digi=null;dropDigi();$('info').textContent=facts(t)[1];grid()},'half soft'));
   let armed=false;
   $('grid').replaceChildren(...(!has?[]:f?[b('Смотреть фото',()=>album(t),'wide2')]:[b('Смотреть',()=>tv.open(t),'main'),b('Оцифровать',()=>digitize(t),'main')]),b('Украсить',edit,'soft'),
-    b(t.cover?'Снять обложку':'Своя обложка',async()=>{if(t.cover){t.cover=t.pic=null;await saveTape(t);await wrap(t);goal=-24+Math.round(ry/360)*360;grid()}else $('cover').click()},'soft'),
+    b(t.cover?'Обложка':'Своя обложка',()=>cover(t),'soft'),
     b('Выбросить',async e=>{if(!armed){armed=true;e.textContent='Точно?';e.classList.add('arm');return}
       for(const c of f?shotsOf(t):of(t))await dropClip(c);if(f){shots=shots.filter(c=>c.tape!==t.id);films=films.filter(x=>x!==t)}else{clips=clips.filter(c=>c.tape!==t.id);tapes=tapes.filter(x=>x!==t)}
       await io('tapes',s=>s.delete(t.id));room();launch(-1,null,putDown)},'soft'));
@@ -985,9 +989,9 @@ const FACES=[['fa','Обложка',0,-24],['fl','Корешок',90,62],['fb','
 const deco=()=>{held.deco??={f:[],s:[],b:[]};return held.deco[SIDE[E.face]]};
 const nearTo=(a,r)=>a+360*Math.round((r-a)/360);
 let saveT=0;const saveSoon=()=>{clearTimeout(saveT);const t=held;saveT=setTimeout(()=>saveTape(t),500)};
-const edit=()=>{E={face:'fa',a:nearTo(0,ry),ok:false,tool:'pen',ink:0,w:1,sel:-1,undo:[],p:new Map()};goal=null;vx=vy=spin=0;$('case').classList.add('edit');for(const c in SIDE)dress(c);kit()};
+const edit=()=>{letGo();E={face:'fa',a:nearTo(0,ry),ok:false,tool:'pen',ink:0,w:1,sel:-1,undo:[],p:new Map()};goal=null;vx=vy=spin=0;$('case').classList.add('edit');for(const c in SIDE)dress(c);kit()};
 const editDone=()=>{
-  const g=FACES.find(f=>f[0]===E.face)[3];E=null;$('case').classList.remove('edit');$('sel').hidden=true;if(held.deco&&!Object.values(held.deco).some(l=>l.length))delete held.deco;
+  const g=FACES.find(f=>f[0]===E.face)[3],cr=E.tool==='crop';E=C=null;$('case').classList.remove('edit','crop');$('hint').hidden=true;if(cr)wrap(held);$('sel').hidden=true;if(held.deco&&!Object.values(held.deco).some(l=>l.length))delete held.deco;
   clearTimeout(saveT);saveTape(held);for(const c in SIDE)dress(c);goal=nearTo(g,ry);grid();
 };
 const faceTo=c=>{E.face=c;E.a=nearTo(FACES.find(f=>f[0]===c)[2],ry);E.ok=false;E.sel=-1;frame();kit()};
@@ -1024,7 +1028,7 @@ const lift=()=>{const d=faceEl(E.face).querySelector('.dc'),s=Deco.mk(d.width,d.
 const r4=v=>Math.round(v*1e4)/1e4;
 const tool={
   down(e){
-    if(!E.ok)return;const[x,y]=spot(e);E.p.set(e.pointerId,[e.clientX,e.clientY]);
+    if(!E.ok)return;if(E.tool==='crop')return pan.down(e);const[x,y]=spot(e);E.p.set(e.pointerId,[e.clientX,e.clientY]);
     if(E.tool==='pen'){if(E.it)return;stepBack();E.sel=-1;E.draw=lift();E.it={k:'m',c:E.ink,w:Deco.WIDTHS[E.w],p:[r4(x),r4(y)]};E.id=e.pointerId;E.draw(E.it)}
     else if(E.tool==='rub'){E.cut=false;this.rub(x,y)}
     else if(E.p.size===2&&E.it)this.pinch();
@@ -1034,7 +1038,7 @@ const tool={
   pinch(){const[a,b]=[...E.p.values()];E.two={d:Math.hypot(b[0]-a[0],b[1]-a[1])||1,a:Math.atan2(b[1]-a[1],b[0]-a[0]),s:E.it.s,r:E.it.r,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2,X:E.it.x,Y:E.it.y}},
   rub(x,y){const l=deco(),i=Deco.hit(l,x,y,.008);if(i<0)return;if(!E.cut){stepBack();E.cut=true}l.splice(i,1);buzz('light');dress(E.face);saveSoon()},
   move(e){
-    if(!E.p.has(e.pointerId))return;E.p.set(e.pointerId,[e.clientX,e.clientY]);
+    if(E.tool==='crop')return pan.move(e);if(!E.p.has(e.pointerId))return;E.p.set(e.pointerId,[e.clientX,e.clientY]);
     if(E.tool==='pen'&&E.it&&e.pointerId===E.id){const r=plane(),p=E.it.p;let n=0;for(const q of e.getCoalescedEvents?.()?.length?e.getCoalescedEvents():[e]){const x=(q.clientX-r.left)/r.height,y=(q.clientY-r.top)/r.height;if(Math.hypot(x-p.at(-2),y-p.at(-1))>.0035){p.push(r4(x),r4(y));n++}}if(n)E.draw(E.it)}
     else if(E.tool==='rub')this.rub(...spot(e));
     else if(E.tool==='pic'&&E.it){const h=plane().height;
@@ -1043,7 +1047,7 @@ const tool={
       E.draw(E.it);frame()}
   },
   up(e){
-    if(!E.p.delete(e.pointerId))return;
+    if(E.tool==='crop')return pan.up(e);if(!E.p.delete(e.pointerId))return;
     if(E.tool==='pen'&&E.it&&e.pointerId===E.id){deco().push(E.it);E.it=null;redo()}
     else if(E.tool==='rub'){kitActs();frame()}
     else if(E.tool==='pic'&&E.it){if(E.p.size){const[q]=E.p.values(),[x,y]=spot({clientX:q[0],clientY:q[1]});E.two=null;E.at={x,y,X:E.it.x,Y:E.it.y};return}
@@ -1057,15 +1061,58 @@ $('selt').onpointerdown=e=>{
   k.onpointermove=q=>{E.it.s=Math.max(.05,Math.min(1.2,s*Math.hypot(q.clientX-cx,q.clientY-cy)/d));E.it.r=o+Math.atan2(q.clientY-cy,q.clientX-cx)-a;E.draw(E.it);frame()};
   k.onpointerup=k.onpointercancel=()=>{k.onpointermove=k.onpointerup=k.onpointercancel=null;E.it.s=r4(E.it.s);E.it.r=r4(E.it.r);E.it=null;redo()};
 };
-{const h=$('hand');
-h.onpointerdown=e=>{if(fly)return;try{h.setPointerCapture(e.pointerId)}catch{}if(E)return tool.down(e);grab={x:e.clientX,y:e.clientY,m:0};goal=null;vx=vy=0};
-h.onpointermove=e=>{if(E)return tool.move(e);if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;grab.x=e.clientX;grab.y=e.clientY;grab.m+=Math.abs(dx)+Math.abs(dy);vy=dx*.55;vx=-dy*.45;ry+=vy;rx=Math.max(-80,Math.min(80,rx+vx))};
-h.onpointerup=h.onpointercancel=e=>{if(E)return tool.up(e);if(!grab)return;if(grab.m<6){goal=Math.round((ry+24)/180)*180+156;vy=0}grab=null};}
+{const h=$('hand'),on=new Map(),cap=(v,m)=>Math.max(-m,Math.min(m,v));
+/* каждый палец двигает коробку только на свой собственный сдвиг, поэтому два пальца её не дёргают. С двумя пальцами нет и разгона */
+h.onpointerdown=e=>{if(fly)return;try{h.setPointerCapture(e.pointerId)}catch{}if(E){on.clear();return tool.down(e)}on.set(e.pointerId,[e.clientX,e.clientY]);if(!grab)grab={m:0,t:0,many:false};if(on.size>1)grab.many=true;goal=null;vx=vy=0};
+h.onpointermove=e=>{if(E)return tool.move(e);const p=on.get(e.pointerId);if(!grab||!p)return;const dx=(e.clientX-p[0])/on.size,dy=(e.clientY-p[1])/on.size;p[0]=e.clientX;p[1]=e.clientY;grab.m+=Math.abs(dx)+Math.abs(dy);grab.t=performance.now();
+  ry+=dx*.55;rx=cap(rx-dy*.45,80);vy=grab.many?0:cap(vy*.4+dx*.33,9);vx=grab.many?0:cap(vx*.4-dy*.27,8)};
+h.onpointerup=h.onpointercancel=e=>{if(E)return tool.up(e);on.delete(e.pointerId);if(!grab||on.size)return;if(performance.now()-grab.t>90)vx=vy=0;if(grab.m<6&&!grab.many){goal=Math.round((ry+24)/180)*180+156;vy=0}grab=null};
+letGo=()=>{on.clear();grab=null};}
 addEventListener('resize',()=>{if(E){E.ok=false}});
-$('cover').onchange=async e=>{const f=e.target.files[0],t=held;e.target.value='';if(!f||!t)return;
-  try{const im=new Image(),u=URL.createObjectURL(f);im.src=u;await im.decode();const k=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=im.naturalWidth*k;c.height=im.naturalHeight*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
-    t.cover=c.toDataURL('image/jpeg',.88);t.pic=null;await saveTape(t);await wrap(t);goal=-24+Math.round(ry/360)*360;grid();$('info').textContent='Обложка наклеена.'}
-  catch{$('info').textContent='Эта картинка не открылась. Попробуй другую.'}};
+
+/* ---------- своя обложка: картинку можно положить в рамку или на всю, подвинуть, приблизить и повернуть ---------- */
+let C=null,cutN=0;
+const FIT=()=>({m:isFilm(held)?'frame':'full',z:1,x:.5,y:.5,r:0});
+const crop=()=>{letGo();E={face:'fa',a:nearTo(0,ry),ok:false,tool:'crop',sel:-1,undo:[],p:new Map()};goal=null;vx=vy=spin=0;held.fit??={...FIT(),m:'full'};$('case').classList.add('edit','crop');$('hint').hidden=false;recut();cropKit()};
+/* слои готовим один раз, а при движении только складываем их заново */
+const recut=()=>{if(!held.pic)return C=null;C={p:Art.parts(art(held),isFilm(held)),cv:faceEl('fa').firstElementChild,dirty:true};tidy()};
+const tidy=()=>{const f=held.fit,w=C.p.win,q=Art.lay(held.pic,w.w,w.h,f);f.x=q.x;f.y=q.y;C.dirty=true;$('size')&&($('size').value=Math.log(f.z)/Math.log(ZMAX)*100)};
+const ZMAX=6;
+const pan={
+  mid(){const l=[...E.p.values()],n=l.length;return{x:l.reduce((a,q)=>a+q[0],0)/n,y:l.reduce((a,q)=>a+q[1],0)/n,d:n>1?Math.hypot(l[0][0]-l[1][0],l[0][1]-l[1][1]):0}},
+  down(e){if(!C)return;E.p.set(e.pointerId,[e.clientX,e.clientY]);E.m=this.mid();$('hint').hidden=true},
+  move(e){if(!C||!E.p.has(e.pointerId))return;E.p.set(e.pointerId,[e.clientX,e.clientY]);const o=E.m,m=E.m=this.mid();this.by(m.x-o.x,m.y-o.y,o.d>10&&m.d>10?m.d/o.d:1,m.x,m.y)},
+  up(e){if(!E.p.delete(e.pointerId))return;E.m=E.p.size?this.mid():null;saveSoon()},
+  by(dx,dy,s,px,py){
+    const f=held.fit,w=C.p.win,r=plane(),u=C.cv.height/r.height,co=Math.cos(w.a||0),si=Math.sin(w.a||0),turned=(x,y)=>[x*co+y*si,y*co-x*si],q=Art.lay(held.pic,w.w,w.h,f);
+    const[a,b]=turned(dx*u,dy*u),[cx,cy]=turned((px-r.left)*u-w.x-w.w/2,(py-r.top)*u-w.y-w.h/2),z=Math.max(1,Math.min(ZMAX,f.z*s)),t=z/f.z,k=q.k*t;
+    f.x=.5-(cx+((.5-q.x)*q.iw*q.k-cx+a)*t)/(q.iw*k);f.y=.5-(cy+((.5-q.y)*q.ih*q.k-cy+b)*t)/(q.ih*k);f.z=z;tidy();
+  }
+};
+$('hand').addEventListener('wheel',e=>{if(E?.tool!=='crop'||!C||!E.ok)return;e.preventDefault();pan.by(0,0,Math.exp(-e.deltaY*.002),e.clientX,e.clientY);saveSoon()},{passive:false});
+const cropKit=()=>{
+  const t=held,film=isFilm(t),mk=(tag,cl,x)=>{const e=document.createElement(tag);if(cl)e.className=cl;if(x)e.textContent=x;return e},tap=(b,fn)=>{b.onclick=()=>{buzz('light');fn()};return b};
+  $('kf').replaceChildren(...[['frame','В рамке'],['full','На всю обложку']].map(([k,n])=>{const b=tap(mk('button','',n),()=>{t.fit.m=k;recut();cropKit();saveSoon()});b.setAttribute('aria-pressed',t.fit.m===k);return b}));
+  const turnB=tap(mk('button','spin'),()=>{const f=t.fit;f.r=(f.r+1)%4;[f.x,f.y]=[1-f.y,f.x];if(C)tidy();saveSoon()}),size=mk('input');
+  turnB.setAttribute('aria-label','Повернуть картинку');turnB.innerHTML='<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.6-5.4M19 3v5h-5"/></svg>';
+  size.type='range';size.id='size';size.min=0;size.max=100;size.step=.5;size.setAttribute('aria-label','Размер картинки');size.value=Math.log(t.fit.z)/Math.log(ZMAX)*100;size.oninput=()=>{if(!C)return;t.fit.z=ZMAX**(size.value/100);tidy();saveSoon()};
+  $('kr').className='cut';$('kr').replaceChildren(turnB,mk('i','small'),size,mk('i','large'));
+  const l=mk('div','chips'),old=$('kp').firstChild?.scrollLeft||0;l.append(tap(mk('button','pill','Из галереи'),()=>$('cover').click()));
+  if(film)for(const c of shotsOf(t).filter(c=>c.dev)){const b=mk('button','shot'),i=new Image();i.src=c.thumb;i.alt='';b.append(i);b.setAttribute('aria-label','Кадр '+c.no);l.append(tap(b,async()=>{try{await setCover(await blobOf(c))}catch{}}))}
+  $('kp').replaceChildren(l);l.scrollLeft=old;
+  buttons('ka',[['Убрать',async()=>{t.cover=t.pic=null;delete t.fit;C=null;editDone()},'soft'],['Готово',editDone,'main']]);
+};
+const setCover=async blob=>{
+  const t=held,n=++cutN,im=await picture(blob),k=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=im.naturalWidth*k;c.height=im.naturalHeight*k;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);im.done();
+  if(n!==cutN||held!==t)return;t.cover=c.toDataURL('image/jpeg',.88);t.pic=null;await picOf(t);t.fit={...FIT(),...(t.fit?{m:t.fit.m}:{})};if(held!==t)return;
+  if(E?.tool==='crop'){recut();cropKit()}else if(!E)crop();await saveTape(t);
+};
+$('cover').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!held)return;try{await setCover(f)}catch{$('info').textContent='Эта картинка не открылась. Попробуй другую.'}};
+/* у альбома сразу кладём в рамку первый снимок, у кассеты просим картинку */
+const cover=async t=>{
+  if(t.cover&&t.pic)return crop();const c=isFilm(t)&&shotsOf(t).find(c=>c.dev);
+  if(c)try{return await setCover(await blobOf(c))}catch{}$('cover').click();
+};
 
 /* ---------- оцифровка: сцены склеиваются в один ролик без пересжатия ---------- */
 let busyD=false;
@@ -1086,30 +1133,33 @@ const digitize=async t=>{
   if(busyD)return;busyD=true;spin=1.6;goal=null;$('grid').replaceChildren();$('bar').hidden=false;
   const bar=$('bar').firstChild,m=meta(t),vids=m.c.filter(c=>c.kind==='video'),total=vids.reduce((a,c)=>a+c.sec,0)||1;
   const prog=x=>{const p=Math.min(99,x/total*100|0);bar.style.width=p+'%';$('info').textContent=`Оцифровываю… ${p}%`};prog(0);
-  const name=fileName(t),out=[];let before=0;const huge=total*6.5e5>3e8;
+  const name=fileName(t),out=[],part=viaChat()?PART:0;let before=0;const huge=total*6.5e5>3e8;
   try{
     await dropDigi();
     if(vids.length){
       const M=await import('./lib/mediabunny.min.mjs');let o=null,key='',base=0;
-      const close=async()=>{if(!o)return;await o.out.finalize();out.push(o.sink);o=null};
+      const close=async()=>{if(!o)return;await o.out.finalize();o.sink.meta=o.meta;out.push(o.sink);o=null};
       for(const c of vids){
         const inp=new M.Input({source:new M.BlobSource(await blobOf(c)),formats:M.ALL_FORMATS});
         const v=await inp.getPrimaryVideoTrack(),a=await inp.getPrimaryAudioTrack();if(!v)continue;
         const vc=await v.getDecoderConfig(),acf=a&&await a.getDecoderConfig(),k=[vc.codec,hex(vc.description),acf?.codec,hex(acf?.description)].join();
-        if(!o||k!==key||base>3600){await close();key=k;base=0;const s=sink(out.length,huge);o={sink:s,out:new M.Output({format:new M.Mp4OutputFormat({fastStart:false}),target:new M.StreamTarget(s.stream,{chunked:true,chunkSize:8*2**20})}),v:new M.EncodedVideoPacketSource(await v.getCodec())};o.out.addVideoTrack(o.v);if(a){o.a=new M.EncodedAudioPacketSource(await a.getCodec());o.out.addAudioTrack(o.a)}await o.out.start()}
+        const begin=async()=>{await close();key=k;base=0;const s=sink(out.length,huge&&!part);o={sink:s,bytes:0,meta:{w:vc.codedWidth,h:vc.codedHeight,sec:0,thumb:c.thumb},out:new M.Output({format:new M.Mp4OutputFormat({fastStart:part?'in-memory':false}),target:new M.StreamTarget(s.stream,{chunked:true,chunkSize:8*2**20})}),v:new M.EncodedVideoPacketSource(await v.getCodec())};o.out.addVideoTrack(o.v);if(a){o.a=new M.EncodedAudioPacketSource(await a.getCodec());o.out.addAudioTrack(o.a)}await o.out.start()};
+        if(!o||k!==key||base>3600)await begin();
         const vi=new M.EncodedPacketSink(v).packets(),ai=a?new M.EncodedPacketSink(a).packets():null;
-        let vp=(await vi.next()).value,ap=ai&&(await ai.next()).value,start=Math.min(vp?.timestamp??0,ap?.timestamp??1e9),last=base,nV=0,nA=0;
+        let vp=(await vi.next()).value,ap=ai&&(await ai.next()).value,start=Math.min(vp?.timestamp??0,ap?.timestamp??1e9),last=base,nV=0,nA=0;const first=start;
         while(vp||ap){
-          const isV=vp&&(!ap||vp.timestamp<=ap.timestamp),p=isV?vp:ap,ts=base+p.timestamp-start;
+          const isV=vp&&(!ap||vp.timestamp<=ap.timestamp),p=isV?vp:ap;
+          if(part&&isV&&p.type==='key'&&o.bytes>part){await begin();start=p.timestamp;last=nV=nA=0}
+          const ts=base+p.timestamp-start;o.bytes+=p.byteLength;
           if(isV){await o.v.add(p.clone({timestamp:ts}),nV++?undefined:{decoderConfig:vc});vp=(await vi.next()).value}
           else{if(o.a)await o.a.add(p.clone({timestamp:ts}),nA++?undefined:{decoderConfig:acf});ap=(await ai.next()).value}
-          last=Math.max(last,ts+(p.duration||.04));if((nV+nA)%200===0){prog(before+ts-base);await new Promise(r=>setTimeout(r))}
+          last=Math.max(last,ts+(p.duration||.04));o.meta.sec=last;if((nV+nA)%200===0){prog(before+p.timestamp-first);await new Promise(r=>setTimeout(r))}
         }
         before+=c.sec;base=last;prog(before);inp.dispose?.();
       }
       await close();
     }
-    digi=out.map((s,i)=>s.file(name+(out.length>1?'-часть-'+(i+1):'')+'.mp4'));
+    digi=out.map((s,i)=>Object.assign(s.file(name+(out.length>1?'-часть-'+(i+1):'')+'.mp4'),{meta:s.meta}));
     let k=0;for(const c of m.c)if(c.kind==='photo')digi.push(new File([await blobOf(c)],`${name}-фото-${++k}.jpg`,{type:'image/jpeg'}));
     bar.style.width='100%';$('info').textContent='Готово! Кассета оцифрована.';buzz('heavy');
   }catch(e){
@@ -1121,16 +1171,54 @@ const digitize=async t=>{
   }
   busyD=false;spin=0;goal=-24+Math.round(ry/360)*360;setTimeout(()=>$('bar').hidden=true,900);if(held===t)grid();
 };
+/* ---------- снимки в чат с ботом ----------
+   Телеграм на Андроиде не даёт мини-приложению сохранить файл, поэтому снимки присылает бот, и из чата их можно сохранить.
+   Фото уходят альбомами по десять, кассета частями до 44 МБ: больше 50 боту нельзя. */
+const canFiles=()=>{try{return!!navigator.canShare?.({files:[new File(['x'],'x.jpg',{type:'image/jpeg'})]})}catch{return false}};
+const viaChat=()=>!!tg&&(LITE||!!API)&&!canFiles(),saveWord=w=>viaChat()?'Прислать в чат':w,PART=44e6,TOO_BIG=48.5*1048576;
+const save=(files,cap,i,done)=>viaChat()?toChat(files,cap):share(files,i,done);
+let job=null;
+const note2=(mood,head,text,bar,a)=>{$('pm').src='mito/'+mood+'.webp';$('phd').textContent=head;$('ptx').textContent=text;$('pbar').hidden=bar===null;if(bar!==null)$('pbar').firstElementChild.style.width=bar+'%';buttons('pact',a);$('post').classList.add('open')};
+const shut=()=>{if(job){job.off=true;job.x?.abort();job.lock?.release?.().catch(()=>{});job=null}$('post').classList.remove('open')};
+const chatLink=q=>{shut();try{tg.openTelegramLink(`https://t.me/${BOT}${q||''}`)}catch{}};
+const toChat=async(files,cap)=>{
+  if(job)return;if(!API)return note2('huh','Открой камеру из чата','Напиши мне в чат, и я дам кнопку. Зайдёшь через неё, и снимки можно будет прислать. Всё снятое останется на месте.',null,[['Позже',shut,'alt'],['В чат',()=>chatLink('?start=send')]]);
+  const ok=files.filter(f=>f.size<=TOO_BIG),big=files.length-ok.length,pics=ok.filter(f=>f.type.startsWith('image/')),vids=ok.filter(f=>!f.type.startsWith('image/')),packs=[];
+  if(!ok.length)return note2('cry','Слишком большое видео','Боту можно присылать файлы до 50 МБ.',null,[['Понятно',shut]]);
+  for(const[i,f]of vids.entries()){const m=f.meta||{},th=m.thumb?await(await fetch(m.thumb)).blob().catch(()=>null):null;packs.push({n:1,parts:[...(th?[th]:[]),f],meta:{kind:'video',type:f.type,name:f.name,w:m.w,h:m.h,sec:m.sec,caption:cap+(vids.length>1?`, часть ${i+1} из ${vids.length}`:'')}})}
+  for(let i=0;i<pics.length;i+=10){const l=pics.slice(i,i+10);packs.push({n:l.length,parts:l,meta:{kind:'photo',caption:i?'':cap}})}
+  for(const p of packs){p.meta.sizes=p.parts.map(b=>b.size);p.sum=p.meta.sizes.reduce((a,b)=>a+b,0)}
+  const total=packs.reduce((a,p)=>a+p.sum,0),what=vids.length?'':`Снимков: ${pics.length}. `;
+  const run=async from=>{
+    const me=job={off:false};try{me.lock=await navigator.wakeLock?.request('screen')}catch{}
+    let sent=packs.slice(0,from).reduce((a,p)=>a+p.sum,0);const show=(x,t)=>!me.off&&note2('wink','Отправляю в чат',t||what+'Не закрывай камеру, пока не закончу.',Math.min(99,x/total*100),[['Отмена',shut,'alt']]);show(sent);
+    for(let i=from;i<packs.length;i++){
+      const p=packs[i],q=await push(p,x=>show(sent+x*.97),me);if(me.off)return;
+      if(q.ok){sent+=p.sum;show(sent);continue}
+      if(q.error==='wait'&&q.sec<=90){for(let s=q.sec+1;s>0&&!me.off;s--){show(sent,`Телеграм просит подождать ${s} с.`);await nap(1000)}if(me.off)return;i--;continue}
+      job=null;me.lock?.release?.().catch(()=>{});
+      if(q.error==='write'&&!me.asked&&tg.requestWriteAccess){try{return tg.requestWriteAccess(y=>y?run(i):note2('cry','Нужно разрешение','Без него я не смогу прислать снимки в чат.',null,[['Закрыть',shut,'alt'],['Открыть чат',()=>chatLink('?start=send')]]))}catch{}}
+      const[h,t,again]={write:['Напиши мне в чат','Нажми там «Старт», и я смогу присылать снимки.',0],who:['Не узнаю тебя','Закрой камеру, открой её снова и попробуй ещё раз.',0],old:['Не узнаю тебя','Камера открыта слишком давно. Закрой её, открой снова и попробуй ещё раз.',0],many:['На сегодня хватит','Я уже много всего прислал. Продолжим завтра.',0],big:['Слишком большое видео','Боту можно присылать файлы до 50 МБ.',0]}[q.error]||['Не отправилось',(i?'Часть снимков уже в чате. ':'')+'Проверь интернет и попробуй ещё раз.',1];
+      return note2('cry',h,t,null,[['Закрыть',shut,'alt'],again?['Ещё раз',()=>run(i)]:['Открыть чат',()=>chatLink(q.error==='write'?'?start=send':'')]]);
+    }
+    job=null;me.lock?.release?.().catch(()=>{});buzz('heavy');
+    note2('love','Готово, всё в чате',big?`Кроме больших файлов, их ${big}: боту можно присылать только до 50 МБ.`:'Там снимки можно сохранить в галерею или переслать. На полке они тоже остались.',null,[['Остаться',shut,'alt'],['Открыть чат',()=>chatLink()]]);
+  };
+  run(0);
+};
+const push=(p,on,me)=>new Promise(r=>{
+  const x=me.x=new XMLHttpRequest();x.open('POST',`https://${API}/send`);x.setRequestHeader('x-init',tg.initData||'');x.setRequestHeader('x-meta',encodeURIComponent(JSON.stringify(p.meta)));x.setRequestHeader('content-type','application/octet-stream');
+  x.upload.onprogress=e=>on(e.loaded);x.onload=()=>{try{r(JSON.parse(x.responseText))}catch{r({error:'net'})}};x.onerror=x.onabort=()=>r({error:'net'});x.send(new Blob(p.parts));
+});
 let dl=null;try{window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{})}catch{}
 const share=async(files,i,done='Сохранено. Кассета остаётся на полке.')=>{
   let can=false;try{can=!!navigator.canShare?.({files})}catch{}
   if(can)try{await navigator.share({files});i.textContent=done;return}catch(e){if(e.name==='AbortError')return}
   if(window.claude){if(!dl){i.textContent='Здесь сохранить нельзя.';return}try{for(const f of files)await dl.save({filename:f.name,data:f});i.textContent='Сохранено.'}catch{i.textContent='Не сохранилось, нажми ещё раз.'}return}
-  if(inTgDroid()){i.textContent='Телеграм на Андроиде не даёт мини-приложениям сохранять файлы. Если снимать в Chrome, сохранение работает.';return}
   for(const f of files){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);await new Promise(r=>setTimeout(r,350))}
   i.textContent=tg?'Нет файла? Значит, Телеграм не пустил.':done;
 };
-const saveAll=()=>share(digi,$('info'));
+const saveAll=()=>save(digi,`«${held.title}»`,$('info'),'Сохранено. Кассета остаётся на полке.');
 
 /* ---------- телевизор с видиком ----------
    Сцены идут подряд, как на ленте. По ленте нельзя прыгнуть, её можно только перемотать кнопками,

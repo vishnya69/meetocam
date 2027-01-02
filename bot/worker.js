@@ -4,6 +4,7 @@
 import { api, kv, listen, ownerIn, secretOf, use } from './sdk.js';
 import onMessage from './serverless/message.js';
 import onCheckout from './serverless/pre_checkout_query.js';
+import { send } from './send.js';
 export { Store } from './store.js';
 
 const SITE = 'https://vishnya69.github.io/meetocam/';
@@ -27,7 +28,7 @@ const DESCRIPTION = `Привет, я Мито! 📼
 const esc = s => String(s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 // Тексты в профиле бота. Когда меняешь их, увеличь TEXTS: бот обновит профиль сам при первом сообщении.
-const TEXTS = 2;
+const TEXTS = 3;
 const texts = [
   ['Описание до нажатия «Старт»', () => api.setMyDescription({ description: DESCRIPTION })],
   ['Коротко о боте', () => api.setMyShortDescription({ short_description: ABOUT })],
@@ -38,11 +39,14 @@ const texts = [
     { command: 'paysupport', description: 'Вопрос по оплате' },
     { command: 'terms', description: 'Условия покупки' },
   ] })],
+  // В адресе камеры лежит адрес бота: по нему приложение отправляет снимки в чат
+  ['Кнопка камеры у поля ввода', async () => api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Камера', web_app: { url: SITE + '?api=' + await kv.get('api') } } })],
 ];
 let checked = false;
 const refresh = async () => {
-  if (checked) return; checked = true;
-  if (await kv.add('texts:' + TEXTS, 1)) for (const [, run] of texts) await run();
+  if (checked) return;
+  if (!await kv.get('texts:' + TEXTS)) { for (const [, run] of texts) await run(); await kv.add('texts:' + TEXTS, 1); }
+  checked = true;
 };
 
 const setup = async () => {
@@ -58,7 +62,6 @@ const setup = async () => {
   const steps = [
     ['Ответы и оплата', () => listen(owner)],
     ...texts,
-    ['Кнопка камеры у поля ввода', () => api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Камера', web_app: { url: SITE } } })],
     ['Аватар', photo],
   ];
   const rows = [];
@@ -92,7 +95,15 @@ export default {
       return new Response('ok');
     }
     use(env, url.origin);
+    if (url.pathname === '/send') return send(req, env);
     if (url.pathname === '/' || url.pathname === '/setup') return page(await setup());
     return new Response('Тут ничего нет', { status: 404 });
+  },
+  // По часам: после обновления бот сам меняет тексты и кнопку, никому не надо ему писать
+  async scheduled(event, env) {
+    if (checked || !env.BOT_TOKEN) return;
+    await secretOf(env); use(env, '');
+    const { url } = await api.getWebhookInfo(); if (!url) return;
+    use(env, new URL(url).origin, ownerIn(url)); await refresh();
   },
 };
