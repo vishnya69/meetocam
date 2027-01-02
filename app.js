@@ -1,7 +1,7 @@
 {
 /* Телеграм и GitHub держат старую страницу до десяти минут. Поэтому при запуске спрашиваем номер
    свежей версии мимо кэша и, если он больше, открываем её. Номер менять здесь, в version.json и в index.html */
-const VER=25;
+const VER=26;
 /* Андроид греется сильнее: там кадр поменьше, а лишние проходы и пробуждения убраны */
 const LITE=/Android/i.test(navigator.userAgent);
 if(!window.claude)fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(({v})=>{
@@ -1353,7 +1353,7 @@ else{initGL();size(S.fmt);requestAnimationFrame(loop)}
   const old=clips.filter(x=>!x.tape);
   if(old.length){const t={id:'old',look:TAPES[S.tape]?S.tape:'home',title:'Первые записи',fmt:'4:3',born:Math.floor(Math.min(...old.map(x=>x.id))),used:LEN,done:Date.now(),cover:null};if(!tapes.some(x=>x.id==='old')){tapes.push(t);await saveTape(t)}for(const x of old){x.tape='old';x.at=Math.floor(x.id);x.sec=x.sec||SHOT}}
   for(const t of[...tapes,...films])await picOf(t);
-  Promise.resolve(Deco.load(face2)).then(()=>{if(open('room')&&!held)room()});
+  Promise.resolve(Deco.load(face2)).then(()=>{if($('room').classList.contains('open')&&!held)room()});
   const full=cur();if(full&&LEN-full.used<1){full.done=Date.now();S.cur='';keep();await saveTape(full)}
   for(const f of films)f.used=Math.max(f.used,shotsOf(f).length);
   const fullF=film();if(fullF&&fullF.used>=fullF.size){fullF.done=Date.now();S.film='';keep();await saveTape(fullF)}
